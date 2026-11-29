@@ -27,8 +27,6 @@ jobs:
           RAW_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -e
-          find . -maxdepth 4 -ls
-
           find . -maxdepth 3 -name "*.zip" | while read -r zip_file; do
             echo "Extracting archive: $zip_file"
             unzip -qo "$zip_file" -d "${zip_file%.zip}_extracted" || true
@@ -43,6 +41,11 @@ jobs:
           echo "Found project root: $PROJECT_ROOT"
           echo "PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
           mkdir -p "$PROJECT_ROOT/app"
+
+          if [ ! -f "$PROJECT_ROOT/gradlew" ]; then
+            gradle wrapper --gradle-version 8.5 --distribution-type bin --project-dir "$PROJECT_ROOT"
+          fi
+          chmod +x "$PROJECT_ROOT/gradlew"
 
           CLEAN_STORE_PASS=$(printf '%s' "$RAW_KEYSTORE_PASSWORD" | tr -d '\r\n')
           CLEAN_ALIAS=$(printf '%s' "$RAW_KEY_ALIAS" | tr -d '\r\n')
@@ -94,16 +97,7 @@ jobs:
         run: |
           set -e
           cd "$PROJECT_ROOT"
-          if [ -x "./gradlew" ]; then
-            GRADLE_CMD="./gradlew"
-          elif [ -f "./gradlew" ]; then
-            chmod +x ./gradlew
-            GRADLE_CMD="./gradlew"
-          else
-            GRADLE_CMD="gradle"
-          fi
-          echo "Using Gradle command: $GRADLE_CMD"
-          "$GRADLE_CMD" assembleRelease --no-daemon \
+          ./gradlew assembleRelease --no-daemon \
             -Pandroid.injected.signing.store.file="$PWD/app/cineplanetex-release.keystore" \
             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
