@@ -32,7 +32,9 @@ jobs:
             echo "::error::KEYSTORE_BASE64 secret is missing!"
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > app/cineplanetex-release.keystore
+          mkdir -p app
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > app/cineplanetex-release.keystore
+          ls -lh app/cineplanetex-release.keystore
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
