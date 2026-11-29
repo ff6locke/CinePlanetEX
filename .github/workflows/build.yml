@@ -32,9 +32,12 @@ jobs:
           accept-android-sdk-licenses: true
           packages: platform-tools platforms;android-35 build-tools;35.0.0
 
-      - name: Locate Project Root & Decode Keystore
+      - name: Locate Project Root, Decode Keystore & Sanitize Secrets
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          RAW_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          RAW_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          RAW_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
             echo "::error::KEYSTORE_BASE64 secret is missing!"
@@ -52,6 +55,23 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "$PROJECT_ROOT/app/cineplanetex-release.keystore"
           ls -lh "$PROJECT_ROOT/app/cineplanetex-release.keystore"
 
+          # Strip accidental trailing \r or \n from secrets
+          CLEAN_STORE_PASS=$(printf '%s' "$RAW_KEYSTORE_PASSWORD" | tr -d '\r\n')
+          CLEAN_ALIAS=$(printf '%s' "$RAW_KEY_ALIAS" | tr -d '\r\n')
+          CLEAN_KEY_PASS=$(printf '%s' "$RAW_KEY_PASSWORD" | tr -d '\r\n')
+
+          {
+            echo "KEYSTORE_PASSWORD<<EOF"
+            printf '%s\n' "$CLEAN_STORE_PASS"
+            echo "EOF"
+            echo "KEY_ALIAS<<EOF"
+            printf '%s\n' "$CLEAN_ALIAS"
+            echo "EOF"
+            echo "KEY_PASSWORD<<EOF"
+            printf '%s\n' "$CLEAN_KEY_PASS"
+            echo "EOF"
+          } >> "$GITHUB_ENV"
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -59,9 +79,10 @@ jobs:
 
       - name: Build Signed Release APK
         env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ env.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ env.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ env.KEY_PASSWORD }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: gradle -p "$PROJECT_ROOT" assembleRelease --no-daemon --stacktrace
 
       - name: Stage Signed APK
