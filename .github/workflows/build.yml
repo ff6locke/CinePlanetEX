@@ -19,6 +19,9 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Locate project root and prepare keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -43,7 +46,7 @@ jobs:
           mkdir -p "$PROJECT_ROOT/app"
 
           if [ ! -f "$PROJECT_ROOT/gradlew" ]; then
-            gradle wrapper --gradle-version 8.5 --distribution-type bin --project-dir "$PROJECT_ROOT"
+            gradle wrapper --gradle-version 9.1.0 --distribution-type bin --project-dir "$PROJECT_ROOT"
           fi
           chmod +x "$PROJECT_ROOT/gradlew"
 
