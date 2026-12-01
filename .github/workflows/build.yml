@@ -46,7 +46,7 @@ jobs:
           mkdir -p "$PROJECT_ROOT/app"
 
           if [ ! -f "$PROJECT_ROOT/gradlew" ]; then
-            gradle wrapper --gradle-version 9.1.0 --distribution-type bin --project-dir "$PROJECT_ROOT"
+            gradle wrapper --gradle-version 8.13 --distribution-type bin --project-dir "$PROJECT_ROOT"
           fi
           chmod +x "$PROJECT_ROOT/gradlew"
 
