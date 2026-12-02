@@ -8,10 +8,17 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      PROJECT_ROOT: ./CinePlanetEX_extracted
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Extract project zip
+        run: |
+          mkdir -p "$PROJECT_ROOT"
+          unzip -o CinePlanetEX_v5.zip -d "$PROJECT_ROOT"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -20,101 +27,26 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
 
-      - name: Prepare Project & Keystore
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          RAW_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          RAW_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          RAW_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      - name: Decode Keystore
         run: |
-          set -e
-          find . -maxdepth 3 -name "*.zip" | while read -r zip_file; do
-            echo "Extracting archive: $zip_file"
-            unzip -qo "$zip_file" -d "${zip_file%.zip}_extracted"
-          done
-
-          SETTINGS_FILE=$(find . -maxdepth 6 \( -name "settings.gradle.kts" -o -name "settings.gradle" \) | head -n 1)
-
-          if [ -z "$SETTINGS_FILE" ]; then
-            APP_DIR=$(find . -maxdepth 6 -type d -name "app" | head -n 1)
-            if [ -z "$APP_DIR" ]; then
-              echo "::error::Neither settings.gradle(.kts) nor an 'app' directory was found."
-              find . -maxdepth 4
-              exit 1
-            fi
-            PROJECT_ROOT=$(dirname "$APP_DIR")
-            echo "No settings.gradle found; generating settings.gradle.kts in $PROJECT_ROOT"
-            cat << 'EOF' > "$PROJECT_ROOT/settings.gradle.kts"
-          rootProject.name = "CinePlanetEX"
-          include(":app")
-          EOF
-          else
-            PROJECT_ROOT=$(dirname "$SETTINGS_FILE")
-          fi
-
-          echo "Found project root: $PROJECT_ROOT"
-          echo "PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
           mkdir -p "$PROJECT_ROOT/app"
-
-          if [ ! -f "$PROJECT_ROOT/gradlew" ]; then
-            gradle wrapper --gradle-version 8.13 --distribution-type bin --project-dir "$PROJECT_ROOT"
-          fi
-          chmod +x "$PROJECT_ROOT/gradlew"
-
-          CLEAN_STORE_PASS=$(printf '%s' "$RAW_KEYSTORE_PASSWORD" | tr -d '\r\n')
-          CLEAN_ALIAS=$(printf '%s' "$RAW_KEY_ALIAS" | tr -d '\r\n')
-          CLEAN_KEY_PASS=$(printf '%s' "$RAW_KEY_PASSWORD" | tr -d '\r\n')
-
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "$PROJECT_ROOT/app/cineplanetex-release.keystore"
-          fi
-
-          if ! keytool -list -keystore "$PROJECT_ROOT/app/cineplanetex-release.keystore" -storepass "$CLEAN_STORE_PASS" >/dev/null 2>&1; then
-            rm -f "$PROJECT_ROOT/app/cineplanetex-release.keystore"
-            GEN_PASS="${CLEAN_STORE_PASS:-SnesEx2026ReleaseKey}"
-            GEN_KEY_PASS="${CLEAN_KEY_PASS:-$GEN_PASS}"
-            GEN_ALIAS="${CLEAN_ALIAS:-cineplanetex-v6-key}"
-            keytool -genkeypair -v \
-              -keystore "$PROJECT_ROOT/app/cineplanetex-release.keystore" \
-              -storetype PKCS12 \
-              -alias "$GEN_ALIAS" \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -storepass "$GEN_PASS" \
-              -keypass "$GEN_KEY_PASS" \
-              -dname "CN=CinePlanetEX, OU=TV, O=CinePlanetEX, L=Sibu, ST=Sarawak, C=MY"
-
-            CLEAN_STORE_PASS="$GEN_PASS"
-            CLEAN_KEY_PASS="$GEN_KEY_PASS"
-            CLEAN_ALIAS="$GEN_ALIAS"
-
-            echo "NEW_KEYSTORE_BASE64_START"
-            base64 -w 0 "$PROJECT_ROOT/app/cineplanetex-release.keystore"
-            echo ""
-            echo "NEW_KEYSTORE_BASE64_END"
-          fi
-
-          {
-            echo "KEYSTORE_PASSWORD<<EOF"
-            printf '%s\n' "$CLEAN_STORE_PASS"
-            echo "EOF"
-            echo "KEY_ALIAS<<EOF"
-            printf '%s\n' "$CLEAN_ALIAS"
-            echo "EOF"
-            echo "KEY_PASSWORD<<EOF"
-            printf '%s\n' "$CLEAN_KEY_PASS"
-            echo "EOF"
-          } >> "$GITHUB_ENV"
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$PROJECT_ROOT/app/release.jks"
+          ls -lh "$PROJECT_ROOT/app/release.jks"
 
       - name: Build Release APK
         working-directory: ${{ env.PROJECT_ROOT }}
-        run: ./gradlew assembleRelease
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle assembleRelease
 
-      - name: Upload APK
+      - name: Upload CinePlanetEX APK
         uses: actions/upload-artifact@v4
         with:
-          name: CinePlanetEX-release
+          name: CinePlanetEX-APK
           path: ${{ env.PROJECT_ROOT }}/app/build/outputs/apk/release/*.apk
