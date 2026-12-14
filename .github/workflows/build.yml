@@ -18,13 +18,26 @@ jobs:
       - name: Extract project zip and locate Gradle root
         run: |
           mkdir -p "$PROJECT_ROOT"
+          echo "=== Contents of CinePlanetEX.zip ==="
+          unzip -l CinePlanetEX.zip | head -n 40
           unzip -o CinePlanetEX.zip -d "$PROJECT_ROOT"
-          FOUND_SETTINGS="$(find "$PROJECT_ROOT" -maxdepth 4 \( -name "settings.gradle" -o -name "settings.gradle.kts" \) | head -n 1)"
+          echo "=== Extracted files (up to depth 5) ==="
+          find "$PROJECT_ROOT" -maxdepth 5 -not -path '*/.*'
+
+          FOUND_SETTINGS="$(find "$PROJECT_ROOT" -maxdepth 5 \( -name "settings.gradle" -o -name "settings.gradle.kts" \) | head -n 1)"
           if [ -n "$FOUND_SETTINGS" ]; then
             GRADLE_DIR="$(dirname "$FOUND_SETTINGS")"
           else
-            GRADLE_DIR="$PROJECT_ROOT"
+            FOUND_APP_GRADLE="$(find "$PROJECT_ROOT" -maxdepth 5 -path "*/app/build.gradle*" | head -n 1)"
+            if [ -n "$FOUND_APP_GRADLE" ]; then
+              GRADLE_DIR="$(dirname "$(dirname "$FOUND_APP_GRADLE")")"
+              echo "No settings.gradle found; generating root settings.gradle in $GRADLE_DIR"
+              printf 'rootProject.name = "CinePlanetEX"\ninclude(":app")\n' > "$GRADLE_DIR/settings.gradle"
+            else
+              GRADLE_DIR="$PROJECT_ROOT"
+            fi
           fi
+
           echo "Resolved Gradle root: $GRADLE_DIR"
           ls -la "$GRADLE_DIR"
           echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
