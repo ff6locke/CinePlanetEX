@@ -15,10 +15,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract project zip
+      - name: Extract project zip and locate Gradle root
         run: |
           mkdir -p "$PROJECT_ROOT"
           unzip -o CinePlanetEX.zip -d "$PROJECT_ROOT"
+          FOUND_SETTINGS="$(find "$PROJECT_ROOT" -maxdepth 4 \( -name "settings.gradle" -o -name "settings.gradle.kts" \) | head -n 1)"
+          if [ -n "$FOUND_SETTINGS" ]; then
+            GRADLE_DIR="$(dirname "$FOUND_SETTINGS")"
+          else
+            GRADLE_DIR="$PROJECT_ROOT"
+          fi
+          echo "Resolved Gradle root: $GRADLE_DIR"
+          ls -la "$GRADLE_DIR"
+          echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -33,20 +42,20 @@ jobs:
 
       - name: Decode Keystore
         run: |
-          mkdir -p "$PROJECT_ROOT/app"
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$PROJECT_ROOT/app/release.jks"
-          ls -lh "$PROJECT_ROOT/app/release.jks"
+          mkdir -p "$GRADLE_DIR/app"
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$GRADLE_DIR/app/release.jks"
+          ls -lh "$GRADLE_DIR/app/release.jks"
 
       - name: Build Release APK
-        working-directory: ${{ env.PROJECT_ROOT }}
+        working-directory: ${{ env.GRADLE_DIR }}
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle assembleRelease
+        run: gradle assembleRelease --stacktrace
 
       - name: Upload CinePlanetEX APK
         uses: actions/upload-artifact@v4
         with:
           name: CinePlanetEX-APK
-          path: ${{ env.PROJECT_ROOT }}/app/build/outputs/apk/release/*.apk
+          path: ${{ env.GRADLE_DIR }}/app/build/outputs/apk/release/*.apk
