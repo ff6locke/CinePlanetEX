@@ -75,15 +75,38 @@ jobs:
           ENABLED_DECODERS=(dca ac3 eac3 truehd mlp flac alac mp3 aac)
 
           python3 - <<'PY'
+          import re
           from pathlib import Path
+
           p = Path("build_ffmpeg.sh")
           txt = p.read_text()
-          if 'ENABLED_DECODERS=(' in txt and 'ENABLED_DECODERS_OVERRIDE' not in txt:
-              txt = txt.replace(
-                  'ENABLED_DECODERS=(',
-                  'if [ -n "${ENABLED_DECODERS_ENV:-}" ]; then read -r -a ENABLED_DECODERS <<< "$ENABLED_DECODERS_ENV"; else ENABLED_DECODERS=('
+          if "ENABLED_DECODERS_ENV" not in txt:
+              match = re.search(r"ENABLED_DECODERS=\(", txt)
+              if not match:
+                  raise SystemExit("Could not find ENABLED_DECODERS=( in build_ffmpeg.sh")
+              start = match.start()
+              depth = 0
+              end = None
+              for i, ch in enumerate(txt[match.end() - 1 :], start=match.end() - 1):
+                  if ch == "(":
+                      depth += 1
+                  elif ch == ")":
+                      depth -= 1
+                      if depth == 0:
+                          end = i + 1
+                          break
+              if end is None:
+                  raise SystemExit("Unterminated ENABLED_DECODERS=(...) in build_ffmpeg.sh")
+              original_array = txt[start:end]
+              replacement = (
+                  'if [ -n "${ENABLED_DECODERS_ENV:-}" ]; then\n'
+                  '  read -r -a ENABLED_DECODERS <<< "$ENABLED_DECODERS_ENV"\n'
+                  'else\n'
+                  f'  {original_array}\n'
+                  'fi'
               )
-          p.write_text(txt)
+              txt = txt[:start] + replacement + txt[end:]
+              p.write_text(txt)
           PY
 
           ENABLED_DECODERS_ENV="${ENABLED_DECODERS[*]}" \
