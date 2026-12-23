@@ -128,6 +128,7 @@ jobs:
         with:
           name: media3-decoder-ffmpeg-1.3.1-aar
           path: ${{ env.RUNNER_TEMP }}/ffmpeg-aar/media3-decoder-ffmpeg-release.aar
+          if-no-files-found: error
           retention-days: 7
 
   build:
@@ -172,7 +173,15 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: media3-decoder-ffmpeg-1.3.1-aar
-          path: ${{ env.GRADLE_DIR }}/app/libs
+          path: CinePlanetEX_extracted/app/libs
+
+      - name: Ensure FFmpeg AAR is in $GRADLE_DIR/app/libs
+        run: |
+          mkdir -p "$GRADLE_DIR/app/libs"
+          if [ ! -f "$GRADLE_DIR/app/libs/media3-decoder-ffmpeg-release.aar" ] && [ -f "CinePlanetEX_extracted/app/libs/media3-decoder-ffmpeg-release.aar" ]; then
+            cp "CinePlanetEX_extracted/app/libs/media3-decoder-ffmpeg-release.aar" "$GRADLE_DIR/app/libs/"
+          fi
+          ls -lh "$GRADLE_DIR/app/libs"
 
       - name: Wire FFmpeg AAR into Gradle (FAIL_ON_PROJECT_REPOS safe)
         run: |
