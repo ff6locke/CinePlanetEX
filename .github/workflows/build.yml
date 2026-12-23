@@ -113,12 +113,14 @@ jobs:
             ./build_ffmpeg.sh "$FFMPEG_MODULE_PATH" "$NDK_PATH" "$HOST_PLATFORM" 21
 
       - name: Assemble decoder_ffmpeg AAR
-        working-directory: ${{ env.RUNNER_TEMP }}/media3
         run: |
+          cd "$RUNNER_TEMP/media3"
           chmod +x ./gradlew
-          ./gradlew :lib-decoder-ffmpeg:assembleRelease
+          ./gradlew :libraries:decoder_ffmpeg:assembleRelease || ./gradlew :lib-decoder-ffmpeg:assembleRelease
           mkdir -p "$RUNNER_TEMP/ffmpeg-aar"
-          find libraries/decoder_ffmpeg -name "*.aar" -exec cp {} "$RUNNER_TEMP/ffmpeg-aar/media3-decoder-ffmpeg-release.aar" \;
+          AAR_PATH="$(find libraries/decoder_ffmpeg -name "*.aar" | head -n 1)"
+          test -n "$AAR_PATH"
+          cp "$AAR_PATH" "$RUNNER_TEMP/ffmpeg-aar/media3-decoder-ffmpeg-release.aar"
           test -s "$RUNNER_TEMP/ffmpeg-aar/media3-decoder-ffmpeg-release.aar"
 
       - name: Upload FFmpeg extension AAR
