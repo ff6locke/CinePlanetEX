@@ -170,6 +170,25 @@ jobs:
           ls -la "$GRADLE_DIR"
           echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
 
+      - name: Backup existing libokpro.so from zip and workspace
+        run: |
+          mkdir -p "$RUNNER_TEMP/okpro-backup"
+          if [ -f "CinePlanetEX.zip" ]; then
+            python3 - <<'PY'
+            import zipfile
+            from pathlib import Path
+            out = Path(__import__("os").environ["RUNNER_TEMP"]) / "okpro-backup"
+            with zipfile.ZipFile("CinePlanetEX.zip", "r") as zf:
+                for name in zf.namelist():
+                    if name.endswith("/libokpro.so") and ("arm64-v8a" in name or "armeabi-v7a" in name):
+                        abi = "arm64-v8a" if "arm64-v8a" in name else "armeabi-v7a"
+                        dest = out / abi / "libokpro.so"
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        dest.write_bytes(zf.read(name))
+                        print(f"Backed up {name} -> {dest}")
+            PY
+          fi
+
       - name: Download FFmpeg extension AAR into app/libs
         uses: actions/download-artifact@v4
         with:
@@ -183,6 +202,26 @@ jobs:
             cp "CinePlanetEX_extracted/app/libs/media3-decoder-ffmpeg-release.aar" "$GRADLE_DIR/app/libs/"
           fi
           ls -lh "$GRADLE_DIR/app/libs"
+
+      - name: Verify AAR native libs and restore libokpro.so
+        run: |
+          mkdir -p "$GRADLE_DIR/app/libs" "$GRADLE_DIR/app/src/main/jniLibs"
+          AAR_FILE="$GRADLE_DIR/app/libs/media3-decoder-ffmpeg-release.aar"
+          if [ -f "$AAR_FILE" ]; then
+            echo "=== FFmpeg AAR native libs ==="
+            unzip -l "$AAR_FILE" | grep -E "jni/.*\.so$" || true
+          else
+            echo "WARNING: $AAR_FILE not found"
+          fi
+
+          # Restore any backed-up libokpro.so into jniLibs for arm64-v8a and armeabi-v7a
+          for abi in arm64-v8a armeabi-v7a; do
+            if [ -f "$RUNNER_TEMP/okpro-backup/$abi/libokpro.so" ]; then
+              mkdir -p "$GRADLE_DIR/app/src/main/jniLibs/$abi"
+              cp "$RUNNER_TEMP/okpro-backup/$abi/libokpro.so" "$GRADLE_DIR/app/src/main/jniLibs/$abi/libokpro.so"
+            fi
+          done
+          find "$GRADLE_DIR/app" -name "libokpro.so" -ls || true
 
       - name: Wire FFmpeg AAR into Gradle (FAIL_ON_PROJECT_REPOS safe)
         run: |
@@ -236,6 +275,86 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleRelease --stacktrace
+
+      - name: Keep libokpro.so and Media3 FFmpeg .so libs in APK & re-sign
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import os, shutil, zipfile
+          from pathlib import Path
+
+          gradle_dir = Path(os.environ["GRADLE_DIR"])
+          apk_dir = gradle_dir / "app" / "build" / "outputs" / "apk" / "release"
+          apks = sorted(apk_dir.glob("*.apk"))
+          if not apks:
+              raise SystemExit(f"No release APKs found in {apk_dir}")
+
+          allowed_abis = {"arm64-v8a", "armeabi-v7a"}
+          for apk in apks:
+              tmp = apk.with_suffix(".filtered.apk")
+              kept_so = []
+              with zipfile.ZipFile(apk, "r") as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+                  for item in zin.infolist():
+                      name = item.filename
+                      if name.startswith("lib/"):
+                          parts = name.split("/")
+                          if len(parts) == 3 and parts[1] in allowed_abis:
+                              abi, so_name = parts[1], parts[2]
+                              is_okpro = so_name == "libokpro.so"
+                              is_ffmpeg = so_name.startswith("libffmpeg") and so_name.endswith(".so")
+                              if is_okpro or is_ffmpeg:
+                                  zout.writestr(item, zin.read(name))
+                                  kept_so.append(name)
+                          continue
+                      zout.writestr(item, zin.read(name))
+              shutil.move(tmp, apk)
+              print(f"Filtered {apk.name}:")
+              for s in kept_so:
+                  print("  kept:", s)
+
+          # Re-restore libokpro.so if missing from APK (e.g., if zip had it nested elsewhere)
+          backup = Path(os.environ["RUNNER_TEMP"]) / "okpro-backup"
+          for apk in apks:
+              with zipfile.ZipFile(apk, "r") as zf:
+                  names = set(zf.namelist())
+              missing = []
+              for abi in allowed_abis:
+                  entry = f"lib/{abi}/libokpro.so"
+                  src_so = backup / abi / "libokpro.so"
+                  if entry not in names and src_so.exists():
+                      missing.append((entry, src_so))
+              if missing:
+                  tmp = apk.with_suffix(".restored.apk")
+                  with zipfile.ZipFile(apk, "r") as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+                      for item in zin.infolist():
+                          zout.writestr(item, zin.read(item.filename))
+                      for entry, src_so in missing:
+                          zout.writestr(entry, src_so.read_bytes())
+                          print(f"Restored {entry} into {apk.name}")
+                  shutil.move(tmp, apk)
+          PY
+
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS="$SDK_ROOT/build-tools/34.0.0"
+          KS="$GRADLE_DIR/app/release.jks"
+          for apk in "$GRADLE_DIR"/app/build/outputs/apk/release/*.apk; do
+            "$BUILD_TOOLS/zipalign" -f -p 4 "$apk" "${apk}.aligned"
+            mv "${apk}.aligned" "$apk"
+            if [ -f "$KS" ] && [ -n "${KEYSTORE_PASSWORD:-}" ] && [ -n "${KEY_ALIAS:-}" ] && [ -n "${KEY_PASSWORD:-}" ]; then
+              "$BUILD_TOOLS/apksigner" sign \
+                --ks "$KS" \
+                --ks-key-alias "$KEY_ALIAS" \
+                --ks-pass "pass:$KEYSTORE_PASSWORD" \
+                --key-pass "pass:$KEY_PASSWORD" \
+                "$apk"
+              "$BUILD_TOOLS/apksigner" verify --verbose "$apk"
+            fi
+          done
+          echo "=== Final APK .so inventory ==="
+          unzip -l "$GRADLE_DIR"/app/build/outputs/apk/release/*.apk | grep -E "lib/.*\.so$" || true
 
       - name: Upload CinePlanetEX APK
         uses: actions/upload-artifact@v4
