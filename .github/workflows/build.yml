@@ -74,9 +74,20 @@ jobs:
           HOST_PLATFORM="linux-x86_64"
           ENABLED_DECODERS=(dca ac3 eac3 truehd mlp flac alac mp3 aac)
 
-          for ABI in arm64-v8a armeabi-v7a; do
-            ./build_ffmpeg.sh "$FFMPEG_MODULE_PATH" "$NDK_PATH" "$HOST_PLATFORM" "$ABI" "${ENABLED_DECODERS[@]}"
-          done
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("build_ffmpeg.sh")
+          txt = p.read_text()
+          if 'ENABLED_DECODERS=(' in txt and 'ENABLED_DECODERS_OVERRIDE' not in txt:
+              txt = txt.replace(
+                  'ENABLED_DECODERS=(',
+                  'if [ -n "${ENABLED_DECODERS_ENV:-}" ]; then read -r -a ENABLED_DECODERS <<< "$ENABLED_DECODERS_ENV"; else ENABLED_DECODERS=('
+              )
+          p.write_text(txt)
+          PY
+
+          ENABLED_DECODERS_ENV="${ENABLED_DECODERS[*]}" \
+            ./build_ffmpeg.sh "$FFMPEG_MODULE_PATH" "$NDK_PATH" "$HOST_PLATFORM" 21
 
       - name: Assemble decoder_ffmpeg AAR
         working-directory: ${{ env.RUNNER_TEMP }}/media3
