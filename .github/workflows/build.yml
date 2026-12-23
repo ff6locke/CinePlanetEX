@@ -31,7 +31,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: media3-1.3.1-gradle-v1
+          key: media3-1.3.1-gradle-v2
           restore-keys: |
             media3-1.3.1-gradle-
 
@@ -126,45 +126,254 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/media3"
           chmod +x ./gradlew
+          for i in 1 2 3 4; do
+            if ./gradlew --no-daemon :libraries:decoder_ffmpeg:assembleRelease || ./gradlew --no-daemon :lib-decoder-ffmpeg:assembleRelease; then
+              break
+            fi
+            if [ "$i" -eq 4 ]; then
+              exit 1
+            fi
+            sleep $((i * 20))
+          done
+          mkdir -p "${{ github.workspace }}/ffmpeg-aar"
+          AAR_PATH="$(find libraries/decoder_ffmpeg -name "*.aar" | head -n 1)"
+          test -n "$AAR_PATH"
+          cp "$AAR_PATH" "${{ github.workspace }}/ffmpeg-aar/media3-decoder-ffmpeg-release.aar"
+          test -s "${{ github.workspace }}/ffmpeg-aar/media3-decoder-ffmpeg-release.aar"
+          echo "FFMPEG_AAR_PATH=${{ github.workspace }}/ffmpeg-aar/media3-decoder-ffmpeg-release.aar" >> "$GITHUB_ENV"
 
-          INIT_SCRIPT="$RUNNER_TEMP/maven-mirror.init.gradle"
-          cat <<'EOF' > "$INIT_SCRIPT"
-          gradle.beforeSettings { settings ->
-              settings.pluginManagement {
-                  repositories {
-                      maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
-                      maven { url = uri("https://maven.aliyun.com/repository/google") }
-                      maven { url = uri("https://maven.aliyun.com/repository/central") }
-                      google()
-                      mavenCentral()
-                      gradlePluginPortal()
-                  }
-              }
-          }
-          allprojects {
-              buildscript {
-                  repositories {
-                      maven { url = uri("https://maven.aliyun.com/repository/google") }
-                      maven { url = uri("https://maven.aliyun.com/repository/central") }
-                      maven { url = uri("https://repo1.maven.org/maven2/") }
-                      google()
-                      mavenCentral()
-                  }
-              }
-              repositories {
-                  maven { url = uri("https://maven.aliyun.com/repository/google") }
-                  maven { url = uri("https://maven.aliyun.com/repository/central") }
-                  maven { url = uri("https://repo1.maven.org/maven2/") }
-                  google()
-                  mavenCentral()
-              }
-          }
-          EOF
+      - name: Upload FFmpeg extension AAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: media3-decoder-ffmpeg-1.3.1-aar
+          path: ffmpeg-aar/media3-decoder-ffmpeg-release.aar
+          if-no-files-found: error
+          retention-days: 7
 
-          run_gradle_with_retry() {
-            task="$1"
-            attempt=1
-            while [ "$attempt" -le 4 ]; do
-              if ./gradlew --init-script "$INIT_SCRIPT" --no-daemon "$task"; then
-                return 0
-              fi
+  build:
+    needs: build-ffmpeg-extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PROJECT_ROOT: ./CinePlanetEX_extracted
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project zip and locate Gradle root
+        run: |
+          mkdir -p "$PROJECT_ROOT"
+          echo "=== Contents of CinePlanetEX.zip ==="
+          unzip -l CinePlanetEX.zip | head -n 40
+          unzip -o CinePlanetEX.zip -d "$PROJECT_ROOT"
+          echo "=== Extracted files (up to depth 5) ==="
+          find "$PROJECT_ROOT" -maxdepth 5 -not -path '*/.*'
+
+          FOUND_SETTINGS="$(find "$PROJECT_ROOT" -maxdepth 5 \( -name "settings.gradle" -o -name "settings.gradle.kts" \) | head -n 1)"
+          if [ -n "$FOUND_SETTINGS" ]; then
+            GRADLE_DIR="$(dirname "$FOUND_SETTINGS")"
+          else
+            FOUND_APP_GRADLE="$(find "$PROJECT_ROOT" -maxdepth 5 -path "*/app/build.gradle*" | head -n 1)"
+            if [ -n "$FOUND_APP_GRADLE" ]; then
+              GRADLE_DIR="$(dirname "$(dirname "$FOUND_APP_GRADLE")")"
+              echo "No settings.gradle found; generating root settings.gradle in $GRADLE_DIR"
+              printf 'rootProject.name = "CinePlanetEX"\ninclude(":app")\n' > "$GRADLE_DIR/settings.gradle"
+            else
+              GRADLE_DIR="$PROJECT_ROOT"
+            fi
+          fi
+
+          echo "Resolved Gradle root: $GRADLE_DIR"
+          ls -la "$GRADLE_DIR"
+          echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
+
+      - name: Backup existing libokpro.so from zip and workspace
+        run: |
+          mkdir -p "$RUNNER_TEMP/okpro-backup"
+          if [ -f "CinePlanetEX.zip" ]; then
+            python3 - <<'PY'
+            import zipfile
+            from pathlib import Path
+            out = Path(__import__("os").environ["RUNNER_TEMP"]) / "okpro-backup"
+            with zipfile.ZipFile("CinePlanetEX.zip", "r") as zf:
+                for name in zf.namelist():
+                    if name.endswith("/libokpro.so") and ("arm64-v8a" in name or "armeabi-v7a" in name):
+                        abi = "arm64-v8a" if "arm64-v8a" in name else "armeabi-v7a"
+                        dest = out / abi / "libokpro.so"
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        dest.write_bytes(zf.read(name))
+                        print(f"Backed up {name} -> {dest}")
+            PY
+          fi
+
+      - name: Download FFmpeg extension AAR into app/libs
+        uses: actions/download-artifact@v4
+        with:
+          name: media3-decoder-ffmpeg-1.3.1-aar
+          path: CinePlanetEX_extracted/app/libs
+
+      - name: Ensure FFmpeg AAR is in $GRADLE_DIR/app/libs
+        run: |
+          mkdir -p "$GRADLE_DIR/app/libs"
+          if [ ! -f "$GRADLE_DIR/app/libs/media3-decoder-ffmpeg-release.aar" ] && [ -f "CinePlanetEX_extracted/app/libs/media3-decoder-ffmpeg-release.aar" ]; then
+            cp "CinePlanetEX_extracted/app/libs/media3-decoder-ffmpeg-release.aar" "$GRADLE_DIR/app/libs/"
+          fi
+          ls -lh "$GRADLE_DIR/app/libs"
+
+      - name: Verify AAR native libs and restore libokpro.so
+        run: |
+          mkdir -p "$GRADLE_DIR/app/libs" "$GRADLE_DIR/app/src/main/jniLibs"
+          AAR_FILE="$GRADLE_DIR/app/libs/media3-decoder-ffmpeg-release.aar"
+          if [ -f "$AAR_FILE" ]; then
+            echo "=== FFmpeg AAR native libs ==="
+            unzip -l "$AAR_FILE" | grep -E "jni/.*\.so$" || true
+          else
+            echo "WARNING: $AAR_FILE not found"
+          fi
+
+          for abi in arm64-v8a armeabi-v7a; do
+            if [ -f "$RUNNER_TEMP/okpro-backup/$abi/libokpro.so" ]; then
+              mkdir -p "$GRADLE_DIR/app/src/main/jniLibs/$abi"
+              cp "$RUNNER_TEMP/okpro-backup/$abi/libokpro.so" "$GRADLE_DIR/app/src/main/jniLibs/$abi/libokpro.so"
+            fi
+          done
+          find "$GRADLE_DIR/app" -name "libokpro.so" -ls || true
+
+      - name: Wire FFmpeg AAR into Gradle (FAIL_ON_PROJECT_REPOS safe)
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          root = Path(os.environ["GRADLE_DIR"])
+
+          settings = root / "settings.gradle.kts"
+          if settings.exists():
+              s = settings.read_text(encoding="utf-8")
+              if 'flatDir { dirs("app/libs") }' not in s:
+                  s = s.replace(
+                      'maven { url = uri("https://jitpack.io") }',
+                      'maven { url = uri("https://jitpack.io") }\n        flatDir { dirs("app/libs") }',
+                      1,
+                  )
+              settings.write_text(s, encoding="utf-8")
+
+          app_gradle = root / "app" / "build.gradle.kts"
+          if app_gradle.exists():
+              g = app_gradle.read_text(encoding="utf-8")
+              dep = 'implementation(files("libs/media3-decoder-ffmpeg-release.aar"))'
+              if dep not in g:
+                  g = g.replace("dependencies {\n", f"dependencies {{\n    {dep}\n", 1)
+              app_gradle.write_text(g, encoding="utf-8")
+          PY
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+
+      - name: Decode Keystore
+        run: |
+          mkdir -p "$GRADLE_DIR/app"
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$GRADLE_DIR/app/release.jks"
+          ls -lh "$GRADLE_DIR/app/release.jks"
+
+      - name: Build Release APK
+        working-directory: ${{ env.GRADLE_DIR }}
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle assembleRelease --stacktrace
+
+      - name: Keep libokpro.so and Media3 FFmpeg .so libs in APK & re-sign
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import os, shutil, zipfile
+          from pathlib import Path
+
+          gradle_dir = Path(os.environ["GRADLE_DIR"])
+          apk_dir = gradle_dir / "app" / "build" / "outputs" / "apk" / "release"
+          apks = sorted(apk_dir.glob("*.apk"))
+          if not apks:
+              raise SystemExit(f"No release APKs found in {apk_dir}")
+
+          allowed_abis = {"arm64-v8a", "armeabi-v7a"}
+          for apk in apks:
+              tmp = apk.with_suffix(".filtered.apk")
+              kept_so = []
+              with zipfile.ZipFile(apk, "r") as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+                  for item in zin.infolist():
+                      name = item.filename
+                      if name.startswith("lib/"):
+                          parts = name.split("/")
+                          if len(parts) == 3 and parts[1] in allowed_abis:
+                              abi, so_name = parts[1], parts[2]
+                              is_okpro = so_name == "libokpro.so"
+                              is_ffmpeg = so_name.startswith("libffmpeg") and so_name.endswith(".so")
+                              if is_okpro or is_ffmpeg:
+                                  zout.writestr(item, zin.read(name))
+                                  kept_so.append(name)
+                          continue
+                      zout.writestr(item, zin.read(name))
+              shutil.move(tmp, apk)
+              print(f"Filtered {apk.name}:")
+              for s in kept_so:
+                  print("  kept:", s)
+
+          backup = Path(os.environ["RUNNER_TEMP"]) / "okpro-backup"
+          for apk in apks:
+              with zipfile.ZipFile(apk, "r") as zf:
+                  names = set(zf.namelist())
+              missing = []
+              for abi in allowed_abis:
+                  entry = f"lib/{abi}/libokpro.so"
+                  src_so = backup / abi / "libokpro.so"
+                  if entry not in names and src_so.exists():
+                      missing.append((entry, src_so))
+              if missing:
+                  tmp = apk.with_suffix(".restored.apk")
+                  with zipfile.ZipFile(apk, "r") as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+                      for item in zin.infolist():
+                          zout.writestr(item, zin.read(item.filename))
+                      for entry, src_so in missing:
+                          zout.writestr(entry, src_so.read_bytes())
+                          print(f"Restored {entry} into {apk.name}")
+                  shutil.move(tmp, apk)
+          PY
+
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS="$SDK_ROOT/build-tools/34.0.0"
+          KS="$GRADLE_DIR/app/release.jks"
+          for apk in "$GRADLE_DIR"/app/build/outputs/apk/release/*.apk; do
+            "$BUILD_TOOLS/zipalign" -f -p 4 "$apk" "${apk}.aligned"
+            mv "${apk}.aligned" "$apk"
+            if [ -f "$KS" ] && [ -n "${KEYSTORE_PASSWORD:-}" ] && [ -n "${KEY_ALIAS:-}" ] && [ -n "${KEY_PASSWORD:-}" ]; then
+              "$BUILD_TOOLS/apksigner" sign \
+                --ks "$KS" \
+                --ks-key-alias "$KEY_ALIAS" \
+                --ks-pass "pass:$KEYSTORE_PASSWORD" \
+                --key-pass "pass:$KEY_PASSWORD" \
+                "$apk"
+              "$BUILD_TOOLS/apksigner" verify --verbose "$apk"
+            fi
+          done
+          echo "=== Final APK .so inventory ==="
+          unzip -l "$GRADLE_DIR"/app/build/outputs/apk/release/*.apk | grep -E "lib/.*\.so$" || true
+
+      - name: Upload CinePlanetEX APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CinePlanetEX-APK
+          path: ${{ env.GRADLE_DIR }}/app/build/outputs/apk/release/*.apk
