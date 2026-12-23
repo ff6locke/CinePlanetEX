@@ -117,17 +117,18 @@ jobs:
           cd "$RUNNER_TEMP/media3"
           chmod +x ./gradlew
           ./gradlew :libraries:decoder_ffmpeg:assembleRelease || ./gradlew :lib-decoder-ffmpeg:assembleRelease
-          mkdir -p "$RUNNER_TEMP/ffmpeg-aar"
+          mkdir -p "${{ github.workspace }}/ffmpeg-aar"
           AAR_PATH="$(find libraries/decoder_ffmpeg -name "*.aar" | head -n 1)"
           test -n "$AAR_PATH"
-          cp "$AAR_PATH" "$RUNNER_TEMP/ffmpeg-aar/media3-decoder-ffmpeg-release.aar"
-          test -s "$RUNNER_TEMP/ffmpeg-aar/media3-decoder-ffmpeg-release.aar"
+          cp "$AAR_PATH" "${{ github.workspace }}/ffmpeg-aar/media3-decoder-ffmpeg-release.aar"
+          test -s "${{ github.workspace }}/ffmpeg-aar/media3-decoder-ffmpeg-release.aar"
+          echo "FFMPEG_AAR_PATH=${{ github.workspace }}/ffmpeg-aar/media3-decoder-ffmpeg-release.aar" >> "$GITHUB_ENV"
 
       - name: Upload FFmpeg extension AAR
         uses: actions/upload-artifact@v4
         with:
           name: media3-decoder-ffmpeg-1.3.1-aar
-          path: ${{ env.RUNNER_TEMP }}/ffmpeg-aar/media3-decoder-ffmpeg-release.aar
+          path: ffmpeg-aar/media3-decoder-ffmpeg-release.aar
           if-no-files-found: error
           retention-days: 7
 
@@ -203,41 +204,4 @@ jobs:
               settings.write_text(s)
 
           app_gradle = root / "app" / "build.gradle.kts"
-          if app_gradle.exists():
-              g = app_gradle.read_text()
-              dep = 'implementation(files("libs/media3-decoder-ffmpeg-release.aar"))'
-              if dep not in g:
-                  g = g.replace("dependencies {\n", f"dependencies {{\n    {dep}\n", 1)
-              app_gradle.write_text(g)
-          PY
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          java-version: '17'
-          distribution: 'temurin'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.5'
-
-      - name: Decode Keystore
-        run: |
-          mkdir -p "$GRADLE_DIR/app"
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$GRADLE_DIR/app/release.jks"
-          ls -lh "$GRADLE_DIR/app/release.jks"
-
-      - name: Build Release APK
-        working-directory: ${{ env.GRADLE_DIR }}
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle assembleRelease --stacktrace
-
-      - name: Upload CinePlanetEX APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: CinePlanetEX-APK
-          path: ${{ env.GRADLE_DIR }}/app/build/outputs/apk/release/*.apk
+          if app_gradle.exists
