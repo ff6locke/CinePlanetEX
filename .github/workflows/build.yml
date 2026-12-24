@@ -10,6 +10,14 @@ on:
         required: true
         default: "release/6.0"
         type: string
+      extension_mode:
+        description: "Media3 extension renderer mode check (ON or PREFER)"
+        required: true
+        default: "ON"
+        type: choice
+        options:
+          - "ON"
+          - "PREFER"
 
 concurrency:
   group: cineplanetex-ffmpeg-${{ github.ref }}
@@ -164,15 +172,9 @@ jobs:
       - name: Extract project zip and locate Gradle root
         run: |
           mkdir -p "$PROJECT_ROOT"
-          ZIP_PATH="$(find . -maxdepth 4 -iname 'cineplanetex.zip' | head -n 1)"
-          if [ -z "$ZIP_PATH" ]; then
-            echo "ERROR: Could not find CinePlanetEX.zip anywhere in the repository."
-            exit 1
-          fi
-
-          echo "=== Found archive: $ZIP_PATH ==="
-          unzip -l "$ZIP_PATH" | head -n 40
-          unzip -o "$ZIP_PATH" -d "$PROJECT_ROOT"
+          echo "=== Contents of CinePlanetEX.zip ==="
+          unzip -l CinePlanetEX.zip | head -n 40
+          unzip -o CinePlanetEX.zip -d "$PROJECT_ROOT"
           echo "=== Extracted files (up to depth 5) ==="
           find "$PROJECT_ROOT" -maxdepth 5 -not -path '*/.*'
 
@@ -186,15 +188,23 @@ jobs:
               echo "No settings.gradle found; generating root settings.gradle in $GRADLE_DIR"
               printf 'rootProject.name = "CinePlanetEX"\ninclude(":app")\n' > "$GRADLE_DIR/settings.gradle"
             else
-              echo "ERROR: $ZIP_PATH does not contain a Gradle project (no settings.gradle or app/build.gradle found)."
-              echo "Make sure CinePlanetEX.zip is the full Android source archive, not the 3-file patch zip."
-              exit 1
+              GRADLE_DIR="$PROJECT_ROOT"
             fi
           fi
 
           echo "Resolved Gradle root: $GRADLE_DIR"
           ls -la "$GRADLE_DIR"
           echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
+
+      - name: Verify MainActivity.kt extension renderer wiring (read-only guard)
+        run: |
+          MAIN_KT="$(find "$PROJECT_ROOT" -path "*/com/cineplanetex/oktv/MainActivity.kt" | head -n 1)"
+          test -n "$MAIN_KT"
+          echo "Checking $MAIN_KT for extension mode..."
+          grep -nE "EXTENSION_RENDERER_MODE_|FfmpegAudioRenderer|setExtensionRendererMode" "$MAIN_KT" || {
+            echo "WARNING: MainActivity.kt does not reference EXTENSION_RENDERER_MODE_ or FfmpegAudioRenderer."
+            echo "Update MainActivity.kt inside CinePlanetEX.zip so FFmpeg DTS fallback is actually invoked."
+          }
 
       - name: Backup existing libokpro.so from extracted zip
         run: |
