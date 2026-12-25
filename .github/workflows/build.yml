@@ -290,7 +290,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle assembleRelease --stacktrace
+        run: gradle clean assembleRelease --stacktrace
 
       - name: Keep libokpro.so and Media3 FFmpeg .so libs in APK & re-sign
         env:
