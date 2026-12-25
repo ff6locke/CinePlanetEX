@@ -140,6 +140,11 @@ jobs:
           test -n "$AAR_PATH"
           cp "$AAR_PATH" "${{ github.workspace }}/ffmpeg-aar/media3-decoder-ffmpeg-release.aar"
           test -s "${{ github.workspace }}/ffmpeg-aar/media3-decoder-ffmpeg-release.aar"
+          echo "== native libs inside the FFmpeg AAR =="
+          unzip -l "${{ github.workspace }}/ffmpeg-aar/media3-decoder-ffmpeg-release.aar" | grep -E "\.so$" || true
+          for abi in arm64-v8a armeabi-v7a; do
+            unzip -l "${{ github.workspace }}/ffmpeg-aar/media3-decoder-ffmpeg-release.aar" | grep -q "jni/$abi/libffmpegJNI.so" || { echo "MISSING jni/$abi/libffmpegJNI.so in the AAR"; exit 1; }
+          done
           echo "FFMPEG_AAR_PATH=${{ github.workspace }}/ffmpeg-aar/media3-decoder-ffmpeg-release.aar" >> "$GITHUB_ENV"
 
       - name: Upload FFmpeg extension AAR
