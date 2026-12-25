@@ -321,6 +321,137 @@ jobs:
                               abi, so_name = parts[1], parts[2]
                               is_okpro = so_name == "libokpro.so"
                               is_ffmpeg = so_name.startswith("libffmpeg") and so_name.endswith(".so")
+                              is_vlc = so_name.startswith("libvlc") and so_name.endswith(".so")
+                              is_cpp = so_name == "libc++_shared.so"
+                              if is_okpro or is_ffmpeg or is_vlc or is_cpp:
+                                  zout.writestr(item, zin.read(name))
+                                  kept_so.append(name)
+                          continue
+                      zout.writestr(item, zin.read(name))
+              shutil.move(tmp, apk)
+              print(f"Filtered {apk.name}:")
+              for s in kept_so:
+                  print("  kept:", s)
+
+          backup = Path(os.environ["RUNNER_TEMP"]) / "okpro-backup"
+          for apk in apks:
+              with zipfile.ZipFile(apk, "r") as zf:
+                  names = set(zf.namelist())
+              missing = []
+              for abi in allowed_abis:
+                  entry = f"lib/{abi}/libokpro.so"
+                  src_so = backup / abi / "libokpro.so"
+                  if entry not in names and src_so.exists():
+                      missing.append((entry, src_so))
+              if missing:
+                  tmp = apk.with_suffix(".restored.apk")
+                  with zipfile.ZipFile(apk, "r") as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+                      for item in zin.infolist():
+                          zout.writestr(item, zin.read(item.filename))
+                      for entry, src_so in missing:
+                          zout.writestr(entry, src_so.read_bytes())
+                          print(f"Restored {entry} into {apk.name}")
+                  shutil.move(tmp, apk)
+          PY
+
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS="$SDK_ROOT/build-tools/34.0.0"
+          KS="$GRADLE_DIR/app/release.jks"
+          for apk in "$GRADLE_DIR"/app/build/outputs/apk/release/*.apk; do
+            "$BUILD_TOOLS/zipalign" -f -p 4 "$apk" "${apk}.aligned"
+            mv "${apk}.aligned" "$apk"
+            if [ -f "$KS" ] && [ -n "${KEYSTORE_PASSWORD:-}" ] && [ -n "${KEY_ALIAS:-}" ] && [ -n "${KEY_PASSWORD:-}" ]; then
+              "$BUILD_TOOLS/apksigner" sign \
+                --ks "$KS" \
+                --ks-key-alias "$KEY_ALIAS" \
+                --ks-pass "pass:$KEYSTORE_PASSWORD" \
+                --key-pass "pass:$KEY_PASSWORD" \
+                "$apk"
+              "$BUILD_TOOLS/apksigner" verify --verbose "$apk"
+            fi
+          done
+          echo "=== Final APK .so inventory ==="
+          unzip -l "$GRADLE_DIR"/app/build/outputs/apk/release/*.apk | grep -E "lib/.*\.so$" || true
+
+      - name: Upload CinePlanetEX APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CinePlanetEX-APK
+          path: ${{ env.GRADLE_DIR }}/app/build/outputs/apk/release/*.apk
+t / "settings.gradle.kts"
+          if settings.exists():
+              s = settings.read_text(encoding="utf-8")
+              if 'flatDir { dirs("app/libs") }' not in s:
+                  s = s.replace(
+                      'maven { url = uri("https://jitpack.io") }',
+                      'maven { url = uri("https://jitpack.io") }\n        flatDir { dirs("app/libs") }',
+                      1,
+                  )
+              settings.write_text(s, encoding="utf-8")
+
+          app_gradle = root / "app" / "build.gradle.kts"
+          if app_gradle.exists():
+              g = app_gradle.read_text(encoding="utf-8")
+              dep = 'implementation(files("libs/media3-decoder-ffmpeg-release.aar"))'
+              if dep not in g:
+                  g = g.replace("dependencies {\n", f"dependencies {{\n    {dep}\n", 1)
+              app_gradle.write_text(g, encoding="utf-8")
+          PY
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+
+      - name: Decode Keystore
+        run: |
+          mkdir -p "$GRADLE_DIR/app"
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$GRADLE_DIR/app/release.jks"
+          ls -lh "$GRADLE_DIR/app/release.jks"
+
+      - name: Build Release APK
+        working-directory: ${{ env.GRADLE_DIR }}
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle clean assembleRelease --stacktrace
+
+      - name: Keep libokpro.so and Media3 FFmpeg .so libs in APK & re-sign
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import os, shutil, zipfile
+          from pathlib import Path
+
+          gradle_dir = Path(os.environ["GRADLE_DIR"])
+          apk_dir = gradle_dir / "app" / "build" / "outputs" / "apk" / "release"
+          apks = sorted(apk_dir.glob("*.apk"))
+          if not apks:
+              raise SystemExit(f"No release APKs found in {apk_dir}")
+
+          allowed_abis = {"arm64-v8a", "armeabi-v7a"}
+          for apk in apks:
+              tmp = apk.with_suffix(".filtered.apk")
+              kept_so = []
+              with zipfile.ZipFile(apk, "r") as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+                  for item in zin.infolist():
+                      name = item.filename
+                      if name.startswith("lib/"):
+                          parts = name.split("/")
+                          if len(parts) == 3 and parts[1] in allowed_abis:
+                              abi, so_name = parts[1], parts[2]
+                              is_okpro = so_name == "libokpro.so"
+                              is_ffmpeg = so_name.startswith("libffmpeg") and so_name.endswith(".so")
                               if is_okpro or is_ffmpeg:
                                   zout.writestr(item, zin.read(name))
                                   kept_so.append(name)
