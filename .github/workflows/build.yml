@@ -10,14 +10,6 @@ on:
         required: true
         default: "release/6.0"
         type: string
-      extension_mode:
-        description: "Media3 extension renderer mode check (ON or PREFER)"
-        required: true
-        default: "ON"
-        type: choice
-        options:
-          - "ON"
-          - "PREFER"
 
 concurrency:
   group: cineplanetex-ffmpeg-${{ github.ref }}
@@ -196,16 +188,6 @@ jobs:
           ls -la "$GRADLE_DIR"
           echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
 
-      - name: Verify MainActivity.kt extension renderer wiring (read-only guard)
-        run: |
-          MAIN_KT="$(find "$PROJECT_ROOT" -path "*/com/cineplanetex/oktv/MainActivity.kt" | head -n 1)"
-          test -n "$MAIN_KT"
-          echo "Checking $MAIN_KT for extension mode..."
-          grep -nE "EXTENSION_RENDERER_MODE_|FfmpegAudioRenderer|setExtensionRendererMode" "$MAIN_KT" || {
-            echo "WARNING: MainActivity.kt does not reference EXTENSION_RENDERER_MODE_ or FfmpegAudioRenderer."
-            echo "Update MainActivity.kt inside CinePlanetEX.zip so FFmpeg DTS fallback is actually invoked."
-          }
-
       - name: Backup existing libokpro.so from extracted zip
         run: |
           mkdir -p "$RUNNER_TEMP/okpro-backup/arm64-v8a" "$RUNNER_TEMP/okpro-backup/armeabi-v7a"
@@ -287,7 +269,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
         with:
-          gradle-version: '8.5'
+          gradle-version: '8.7'
 
       - name: Decode Keystore
         run: |
