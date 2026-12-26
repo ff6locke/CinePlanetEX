@@ -73,8 +73,12 @@ jobs:
           git clone --depth 1 --branch "1.3.1" \
             https://github.com/androidx/media.git "$RUNNER_TEMP/media3"
           FFMPEG_MODULE_PATH="$RUNNER_TEMP/media3/libraries/decoder_ffmpeg/src/main"
-          git clone --depth 1 --branch "${{ inputs.ffmpeg_branch || 'release/6.0' }}" \
-            https://git.ffmpeg.org/ffmpeg.git "$FFMPEG_MODULE_PATH/jni/ffmpeg"
+          for i in 1 2 3 4 5; do
+            if git clone --depth 1 --branch "${{ inputs.ffmpeg_branch || 'release/6.0' }}" https://github.com/FFmpeg/FFmpeg.git "$FFMPEG_MODULE_PATH/jni/ffmpeg"; then break; fi
+            rm -rf "$FFMPEG_MODULE_PATH/jni/ffmpeg"
+            sleep $((i * 15))
+            if [ "$i" -eq 5 ]; then exit 1; fi
+          done
           echo "FFMPEG_MODULE_PATH=$FFMPEG_MODULE_PATH" >> "$GITHUB_ENV"
 
       - name: Build FFmpeg native libraries (DTS + common TV codecs)
