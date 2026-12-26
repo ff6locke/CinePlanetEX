@@ -383,8 +383,14 @@ jobs:
           echo "=== Final APK .so inventory ==="
           unzip -l "$RUNNER_TEMP"/apks/*.apk | grep -E "lib/.*\.so$" || true
 
-      - name: Upload CinePlanetEX APK
+      - name: Upload 64-bit APK
         uses: actions/upload-artifact@v4
         with:
-          name: CinePlanetEX-APK
-          path: ${{ runner.temp }}/apks/*.apk
+          name: CinePlanetEX-64b
+          path: ${{ runner.temp }}/apks/CinePlanetEX-64b*.apk
+
+      - name: Upload 32-bit APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CinePlanetEX-32b
+          path: ${{ runner.temp }}/apks/CinePlanetEX-32b*.apk
