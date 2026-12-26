@@ -290,7 +290,17 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle clean assembleRelease --stacktrace
+        run: |
+          mkdir -p "$RUNNER_TEMP/apks"
+          for TAG_ABI in 64b:arm64-v8a 32b:armeabi-v7a; do
+            TAG="${TAG_ABI%%:*}"
+            ABI="${TAG_ABI##*:}"
+            sed -i -E "s/abiFilters \+= listOf\([^)]*\)/abiFilters += listOf(\"$ABI\")/" app/build.gradle.kts
+            grep -n "abiFilters" app/build.gradle.kts
+            gradle clean assembleRelease --stacktrace
+            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apks/CinePlanetEX-${TAG}6.3.${GITHUB_RUN_NUMBER}.apk"
+          done
+          ls -la "$RUNNER_TEMP/apks"
 
       - name: Keep libokpro.so and Media3 FFmpeg .so libs in APK & re-sign
         env:
@@ -303,7 +313,7 @@ jobs:
           from pathlib import Path
 
           gradle_dir = Path(os.environ["GRADLE_DIR"])
-          apk_dir = gradle_dir / "app" / "build" / "outputs" / "apk" / "release"
+          apk_dir = Path(os.environ["RUNNER_TEMP"]) / "apks"
           apks = sorted(apk_dir.glob("*.apk"))
           if not apks:
               raise SystemExit(f"No release APKs found in {apk_dir}")
@@ -357,7 +367,7 @@ jobs:
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
           BUILD_TOOLS="$SDK_ROOT/build-tools/34.0.0"
           KS="$GRADLE_DIR/app/release.jks"
-          for apk in "$GRADLE_DIR"/app/build/outputs/apk/release/*.apk; do
+          for apk in "$RUNNER_TEMP"/apks/*.apk; do
             "$BUILD_TOOLS/zipalign" -f -p 4 "$apk" "${apk}.aligned"
             mv "${apk}.aligned" "$apk"
             if [ -f "$KS" ] && [ -n "${KEYSTORE_PASSWORD:-}" ] && [ -n "${KEY_ALIAS:-}" ] && [ -n "${KEY_PASSWORD:-}" ]; then
@@ -371,10 +381,10 @@ jobs:
             fi
           done
           echo "=== Final APK .so inventory ==="
-          unzip -l "$GRADLE_DIR"/app/build/outputs/apk/release/*.apk | grep -E "lib/.*\.so$" || true
+          unzip -l "$RUNNER_TEMP"/apks/*.apk | grep -E "lib/.*\.so$" || true
 
       - name: Upload CinePlanetEX APK
         uses: actions/upload-artifact@v4
         with:
           name: CinePlanetEX-APK
-          path: ${{ env.GRADLE_DIR }}/app/build/outputs/apk/release/*.apk
+          path: ${{ runner.temp }}/apks/*.apk
