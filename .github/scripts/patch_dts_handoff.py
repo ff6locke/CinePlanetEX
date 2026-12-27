@@ -81,5 +81,57 @@ if 'remove("vlc_unsafe")' not in text:
         1
     )
 
+# When returning from VLC, ExoPlayer was previously left in STATE_IDLE by stop().
+# Re-prepare it at the position reached in VLC; seekTo()+play() alone leaves audio-only/
+# black-video sessions on some Android TV devices.
+old_stop = '''        p.seekTo(pos)
+        p.play()
+        netLog("DTS handoff back to ExoPlayer pos=$pos")
+'''
+new_stop = '''        try {
+            p.seekTo(pos)
+            p.prepare()
+            p.play()
+            netLog("DTS handoff back to ExoPlayer prepared at pos=$pos")
+        } catch (t: Throwable) {
+            netLog("DTS ExoPlayer resume failed: ${t.javaClass.simpleName}: ${t.message}")
+            Toast.makeText(this, "ExoPlayer 恢复失败: ${t.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+        }
+'''
+if old_stop not in text:
+    raise SystemExit("Could not find ExoPlayer return-from-VLC block")
+text = text.replace(old_stop, new_stop, 1)
+
+# Also restore the ExoPlayer surface when the Activity releases LibVLC (close/reopen).
+old_release = '''        vlcEngine = null
+        vlcLayout?.visibility = View.GONE
+        clearCrumb()
+'''
+new_release = '''        vlcEngine = null
+        vlcLayout?.visibility = View.GONE
+        try {
+            playerView.videoSurfaceView?.visibility = View.VISIBLE
+            playerView.setShutterBackgroundColor(android.graphics.Color.BLACK)
+            playerView.setBackgroundColor(android.graphics.Color.BLACK)
+        } catch (_: Throwable) {}
+        clearCrumb()
+'''
+if old_release not in text:
+    raise SystemExit("Could not find LibVLC release surface-restoration block")
+text = text.replace(old_release, new_release, 1)
+
+# The ExoPlayer buffering indicator is unrelated while LibVLC owns playback.
+old_controller = '''        playerView.showController()
+        playerView.post {
+'''
+new_controller = '''        playerView.showController()
+        playerView.findViewById<View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
+        playerView.post {
+            playerView.findViewById<View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
+'''
+if old_controller not in text:
+    raise SystemExit("Could not find PlayerView controller setup")
+text = text.replace(old_controller, new_controller, 1)
+
 source.write_text(text, encoding="utf-8")
 print("Patched DTS handoff: ExoPlayer stop + wait for STATE_IDLE before LibVLC opens")
