@@ -141,7 +141,9 @@ if "private var vlcTimeBarListener" not in text:
     text = text.replace(anchor, anchor + '\n    private var vlcTimeBarListener: androidx.media3.ui.TimeBar.OnScrubListener? = null', 1)
 
 old_open_controls = '''        playerView.showController()
+        playerView.findViewById<View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
         playerView.post {
+            playerView.findViewById<View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
 '''
 new_open_controls = '''        playerView.showController()
         val timeBar = playerView.findViewById<androidx.media3.ui.TimeBar>(androidx.media3.ui.R.id.exo_progress)
@@ -155,7 +157,9 @@ new_open_controls = '''        playerView.showController()
         }
         timeBar?.addListener(vlcScrubber)
         vlcTimeBarListener = vlcScrubber
+        playerView.findViewById<View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
         playerView.post {
+            playerView.findViewById<View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
 '''
 if old_open_controls not in text:
     raise SystemExit("Could not locate PlayerView controls for VLC seek routing")
