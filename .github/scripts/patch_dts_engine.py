@@ -41,5 +41,26 @@ text = text.replace(old_options, '''        // Digital output is enabled on Medi
         media.addOption(":network-caching=3000")
 ''', 1)
 
+open_old = '''        if (startPositionMs > 0L) mediaPlayer.setTime(startPositionMs)
+        mediaPlayer.play()
+'''
+open_new = '''        // VLC may ignore setTime before the stream reaches Playing.
+        // Apply the saved position only after the media has actually started.
+        if (startPositionMs > 0L) {
+            mediaPlayer.setEventListener(object : MediaPlayer.EventListener {
+                override fun onEvent(event: MediaPlayer.Event) {
+                    if (event.type == MediaPlayer.Event.Playing) {
+                        runCatching { mediaPlayer.setTime(startPositionMs) }
+                        mediaPlayer.setEventListener(null)
+                    }
+                }
+            })
+        }
+        mediaPlayer.play()
+'''
+if open_old not in text:
+    raise SystemExit("Could not find LibVLC open/start-position block")
+text = text.replace(open_old, open_new, 1)
+
 source.write_text(text, encoding="utf-8")
 print(f"Restored #634 Android AudioTrack digital passthrough setup in {source}")
