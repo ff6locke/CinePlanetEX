@@ -83,9 +83,9 @@ if count != 1:
 # Recover stale handoff state without permanently disabling embedded LibVLC.
 # Match the startup block by its stable code structure rather than localized toast text.
 startup_pattern = re.compile(
-    r'        try \\{\\s*\\n'
-    r'            val last = getSharedPreferences\\("dts_debug", MODE_PRIVATE\\)\\.getString\\("step", null\\).*?'
-    r'        \\} catch \\(_:\\s*Throwable\\) \\{\\}\\n',
+    r'        try \{\s*\n'
+    r'            val last = getSharedPreferences\("dts_debug", MODE_PRIVATE\)\.getString\("step", null\).*?'
+    r'        \} catch \(_:\s*Throwable\) \{\}\n',
     re.S,
 )
 startup_new = """        try {
