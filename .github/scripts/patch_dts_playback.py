@@ -79,19 +79,9 @@ new_stop = """    private fun stopLibVlcHandoff(p: ExoPlayer) {
 if "DTS handoff back to ExoPlayer READY pos=" not in main:
     main = replace_once(main, old_stop, new_stop, "READY-gated VLC-to-ExoPlayer handoff")
 
-# Keep the requested seek until LibVLC reports that playback has actually started.
-if "private var pendingStartPositionMs = 0L" not in engine:
-    engine = replace_once(engine,
-        "    private var attachedLayout: VLCVideoLayout? = null\n    private var released = false\n",
-        "    private var attachedLayout: VLCVideoLayout? = null\n    private var released = false\n    private var pendingStartPositionMs = 0L\n    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())\n",
-        "LibVLC pending seek state")
-
-old_open_tail = """        mediaPlayer.media = media
-        media.release()
-        if (startPositionMs > 0L) mediaPlayer.setTime(startPositionMs)
-        mediaPlayer.play()
-"""
-new_open_tail = """        mediaPlayer.media = media
+# Keep LibVLC's original pre-play seek behavior. Delaying setTime until
+# after Playing can interrupt DTS passthrough and freeze the video pipeline.
+old_deferred_open = """        mediaPlayer.media = media
         media.release()
         pendingStartPositionMs = startPositionMs.coerceAtLeast(0L)
         mediaPlayer.setEventListener { event ->
@@ -110,9 +100,17 @@ new_open_tail = """        mediaPlayer.media = media
         }
         mediaPlayer.play()
 """
-if "VLC_START_SEEK applied=" not in engine:
-    engine = replace_once(engine, old_open_tail, new_open_tail, "defer initial VLC seek until Playing")
-
+new_immediate_open = """        mediaPlayer.media = media
+        media.release()
+        if (startPositionMs > 0L) mediaPlayer.setTime(startPositionMs)
+        mediaPlayer.play()
+"""
+if old_deferred_open in engine:
+    engine = replace_once(engine, old_deferred_open, new_immediate_open, "restore pre-play VLC seek")
+engine = engine.replace("    private var pendingStartPositionMs = 0L\n    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())\n", "")
+if "VLC_START_SEEK applied=" in engine:
+    raise SystemExit("Deferred VLC seek listener remains after rollback")
+ 
 old_seek = "    fun seekTo(positionMs: Long) { if (!released) mediaPlayer.setTime(positionMs.coerceAtLeast(0L)) }\n"
 new_seek = """    fun seekTo(positionMs: Long) {
         if (released) return
