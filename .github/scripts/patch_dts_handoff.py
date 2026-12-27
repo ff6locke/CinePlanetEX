@@ -85,8 +85,9 @@ if count != 1:
 startup_pattern = re.compile(
     r'        try:\s*\n'
     r'            val last = getSharedPreferences\("dts_debug", MODE_PRIVATE\)\.getString\("step", null\)\s*\n'
-    r'            if \(last != null\):\s*\n'
+    r'            if \(last != null\) \{\s*\n'
     r'.*?'
+    r'            \}\s*\n'
     r'        \} catch \(_:\s*Throwable\) \{\}\n',
     re.S,
 )
