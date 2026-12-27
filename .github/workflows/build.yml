@@ -204,7 +204,7 @@ jobs:
           python3 .github/scripts/patch_dts_playback.py
           MAIN="$PROJECT_ROOT/app/src/main/java/com/cineplanetex/oktv/MainActivity.kt"
           VLC="$PROJECT_ROOT/app/src/main/java/com/cineplanetex/oktv/playback/CinePlanetLibVlcEngine.kt"
-          grep -q "cachedAudioTrackGroups" "$MAIN"
+          ! grep -q 'DTS restart at pos=' "$MAIN"
           grep -q "DTS handoff back to ExoPlayer READY pos=" "$MAIN"
           grep -q "VLC_START_SEEK applied=" "$VLC"
           echo "DTS playback patch applied and verified."
