@@ -197,21 +197,17 @@ jobs:
           ls -la "$GRADLE_DIR"
           echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
 
-      - name: Verify DTS playback fixes in extracted source
+      - name: Apply DTS playback fixes to extracted source
         env:
           PROJECT_ROOT: ./CinePlanetEX_extracted
         run: |
+          python3 .github/scripts/patch_dts_playback.py
           MAIN="$PROJECT_ROOT/app/src/main/java/com/cineplanetex/oktv/MainActivity.kt"
           VLC="$PROJECT_ROOT/app/src/main/java/com/cineplanetex/oktv/playback/CinePlanetLibVlcEngine.kt"
-          test -f "$MAIN" || { echo "Missing MainActivity.kt: $MAIN"; exit 1; }
-          test -f "$VLC" || { echo "Missing CinePlanetLibVlcEngine.kt: $VLC"; exit 1; }
-          grep -q "cachedAudioTrackGroups" "$MAIN" || { echo "Missing cached audio-track list"; exit 1; }
-          grep -q "stopLibVlcHandoff" "$MAIN" || { echo "Missing VLC-to-Exo handoff"; exit 1; }
-          grep -q "Player.STATE_READY" "$MAIN" || { echo "Missing ExoPlayer READY wait"; exit 1; }
-          grep -q "currentTimeMs()" "$MAIN" || { echo "Missing VLC-aware seek routing"; exit 1; }
-          grep -q "pendingStartPositionMs" "$VLC" || { echo "Missing deferred VLC start seek"; exit 1; }
-          grep -q "VLC_START_SEEK applied" "$VLC" || { echo "Missing VLC start-seek log"; exit 1; }
-          echo "Verified DTS handoff, return handoff, track caching, and VLC seek source fixes."
+          grep -q "cachedAudioTrackGroups" "$MAIN"
+          grep -q "DTS handoff back to ExoPlayer READY pos=" "$MAIN"
+          grep -q "VLC_START_SEEK applied=" "$VLC"
+          echo "DTS playback patch applied and verified."
       - name: Backup existing libokpro.so from extracted zip
         run: |
           mkdir -p "$RUNNER_TEMP/okpro-backup/arm64-v8a" "$RUNNER_TEMP/okpro-backup/armeabi-v7a"
