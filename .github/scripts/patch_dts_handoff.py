@@ -67,5 +67,19 @@ replacement = '''    private fun startLibVlcHandoff(p: ExoPlayer) {
 
 '''
 text = text[:start] + replacement + text[end:]
+# Clear only the previous-session diagnostic/unsafe latch at app startup.
+# A stale vlc_unsafe preference otherwise disables LibVLC again after relaunch.
+on_create = "override fun onCreate(savedInstanceState: Bundle?) {"
+super_call = "        super.onCreate(savedInstanceState)"
+if on_create not in text or super_call not in text:
+    raise SystemExit("Could not locate MainActivity onCreate/super call for startup reset")
+if 'remove("vlc_unsafe")' not in text:
+    text = text.replace(
+        super_call,
+        super_call + '\n        getSharedPreferences("dts_debug", MODE_PRIVATE).edit()'
+        + '.remove("vlc_unsafe").remove("step").apply()',
+        1
+    )
+
 source.write_text(text, encoding="utf-8")
 print("Patched DTS handoff: ExoPlayer stop + wait for STATE_IDLE before LibVLC opens")
