@@ -15,7 +15,6 @@ replacement = '''    private fun startLibVlcHandoff(p: ExoPlayer) {
         val proxyLink = isLocalSpiderLink(lastPlayUrl)
         val pos = p.currentPosition
         if (proxyLink && cloudSourceJson.isNotBlank() && lastCloudDirectUrl.isBlank()) {
-            // Resolve the direct cloud address first; then release ExoPlayer before VLC takes AudioTrack.
             vlcStarting = true
             crumb("1a resolve cloud direct link")
             ioExecutor.execute {
@@ -46,7 +45,7 @@ replacement = '''    private fun startLibVlcHandoff(p: ExoPlayer) {
         var completed = false
         lateinit var listener: Player.Listener
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
-        val finish = {
+        val finish = Runnable {
             if (!completed) {
                 completed = true
                 try { p.removeListener(listener) } catch (_: Throwable) {}
@@ -58,12 +57,12 @@ replacement = '''    private fun startLibVlcHandoff(p: ExoPlayer) {
         }
         listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_IDLE) finish()
+                if (playbackState == Player.STATE_IDLE) finish.run()
             }
         }
         p.addListener(listener)
         handler.postAtTime(finish, "dts-vlc-handoff", android.os.SystemClock.uptimeMillis() + 2500L)
-        if (p.playbackState == Player.STATE_IDLE) finish()
+        if (p.playbackState == Player.STATE_IDLE) finish.run()
     }
 
 '''
