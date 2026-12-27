@@ -80,15 +80,16 @@ if count != 1:
 
 # Recover stale handoff state without permanently disabling embedded LibVLC.
 # A previous interrupted attempt must not make all future DTS selections skip VLC.
-startup_old = """        try:
-            val last = getSharedPreferences("dts_debug", MODE_PRIVATE).getString("step", null)
-            if (last != null) {
-                Toast.makeText(this, "上次 DTS 切换停在: $last，此设备将不再使用 VLC", Toast.LENGTH_LONG).show()
-                getSharedPreferences("dts_debug", MODE_PRIVATE).edit().putBoolean("vlc_unsafe", true).commit()
-                clearCrumb()
-            }
-        } catch (_: Throwable) {}
-"""
+# Recover stale handoff state without permanently disabling embedded LibVLC.
+# Match the startup block by its stable code structure rather than localized toast text.
+startup_pattern = re.compile(
+    r'        try:\s*\n'
+    r'            val last = getSharedPreferences\("dts_debug", MODE_PRIVATE\)\.getString\("step", null\)\s*\n'
+    r'            if \(last != null\):\s*\n'
+    r'.*?'
+    r'        \} catch \(_:\s*Throwable\) \{\}\n',
+    re.S,
+)
 startup_new = """        try {
             val prefs = getSharedPreferences("dts_debug", MODE_PRIVATE)
             val last = prefs.getString("step", null)
@@ -99,21 +100,22 @@ startup_new = """        try {
             prefs.edit().remove("step").putBoolean("vlc_unsafe", false).apply()
         } catch (_: Throwable) {}
 """
-if startup_old not in text:
+text, startup_count = startup_pattern.subn(startup_new, text, count=1)
+if startup_count != 1:
     raise SystemExit("Could not locate the DTS startup recovery block; refusing to patch.")
-text = text.replace(startup_old, startup_new, 1)
 
 opened_old = """        eng.open(Uri.parse(relayUrl), pos, null, null)
         crumb("6 opened")
 """
 opened_new = """        eng.open(Uri.parse(relayUrl), pos, null, null)
         crumb("6 opened")
-        // open() returned and playback was submitted; do not leave a stale crash marker.
+        // LibVLC accepted the media and open request; clear the stale crash marker.
         clearCrumb()
 """
 if opened_old not in text:
     raise SystemExit("Could not locate the LibVLC open marker; refusing to patch.")
 text = text.replace(opened_old, opened_new, 1)
+
 
 source.write_text(text, encoding="utf-8")
 print(f"Patched {source}")
