@@ -1,119 +1,39 @@
 import os
-import re
 from pathlib import Path
 
 root = Path(os.environ["PROJECT_ROOT"])
 source = root / "app/src/main/java/com/cineplanetex/oktv/MainActivity.kt"
-text = source.read_text(encoding="utf-8")
+lines = source.read_text(encoding="utf-8").splitlines()
 
-start_marker = "        // pause() alone leaves ExoPlayer's audio renderer/AudioTrack allocated."
-end_marker = "\n    private fun resumeExoAfterVlcFailure"
-start = text.find(start_marker)
-end = text.find(end_marker, start + 1)
-if start < 0 or end < 0:
-    raise SystemExit("Could not locate the original DTS handoff method; refusing to patch.")
-
-replacement = """        // ExoPlayer.stop() is asynchronous. Wait for STATE_IDLE before VLC creates
-        // its AudioTrack and video surface, avoiding overlap between the two engines.
-        var handoffStarted = false
-        var stopListener: Player.Listener? = null
-        fun continueAfterStop() {
-            if (handoffStarted) return
-            handoffStarted = true
-            stopListener?.let { p.removeListener(it) }
-            netLog("DTS handoff: ExoPlayer reached IDLE; renderers released pos=$pos")
-            continueLibVlcHandoff(p, pos, proxyLink)
-        }
-        stopListener = object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_IDLE) continueAfterStop()
-            }
-        }
-        p.addListener(stopListener!!)
-        p.pause()
-        p.stop()
-        if (p.playbackState == Player.STATE_IDLE) continueAfterStop()
-    }
-
-    private fun continueLibVlcHandoff(p: ExoPlayer, pos: Long, proxyLink: Boolean) {
-        if (proxyLink && cloudSourceJson.isNotBlank() && lastCloudDirectUrl.isBlank()) {
-            crumb("1a resolve cloud direct link")
-            ioExecutor.execute {
-                val direct = try { resolveCloudForSpiderInternal(cloudSourceFlag, cloudSourceJson) } catch (_: Throwable) { "" }
-                runOnUiThread {
-                    vlcStarting = false
-                    try {
-                        openLibVlcAt(pos, direct.isNotBlank())
-                    } catch (t: Throwable) {
-                        netLog("DTS VLC open failed: ${t.javaClass.simpleName}: ${t.message}")
-                        resumeExoAfterVlcFailure(p, pos)
-                    }
-                }
-            }
-        } else {
-            vlcStarting = false
-            try {
-                openLibVlcAt(pos, lastCloudDirectUrl.isNotBlank())
-            } catch (t: Throwable) {
-                netLog("DTS VLC open failed: ${t.javaClass.simpleName}: ${t.message}")
-                resumeExoAfterVlcFailure(p, pos)
-            }
-        }
-    }
-"""
-text = text[:start] + replacement + text[end:]
-
-pattern = re.compile(
-    r'                    // A DTS track chosen mid-playback.*?'
-    r'                    }\n(?=                    Toast\.makeText\(this, "已选择:)',
-    re.S,
+terms = (
+    "handoffForDts", "startLibVlcHandoff", "continueLibVlcHandoff",
+    "openLibVlcAt", "resumeExoAfterVlcFailure", "stopLibVlcHandoff",
+    "onTracksChanged", "vlcHandoffActive", "vlcStarting", "dts_debug",
+    "setAudioOutput", "eng.open("
 )
-text, count = pattern.subn(
-    "                    // DTS handoff is handled by onTracksChanged. Do not restart ExoPlayer here:\n"
-    "                    // restarting races renderer shutdown against LibVLC startup.\n",
-    text,
-    count=1,
-)
-if count != 1:
-    raise SystemExit("Could not locate the DTS track restart block; refusing to patch.")
+hits = []
+for i, line in enumerate(lines):
+    if any(term in line for term in terms):
+        hits.append(i)
 
+ranges = []
+for i in hits:
+    a, b = max(0, i - 8), min(len(lines), i + 32)
+    if ranges and a <= ranges[-1][1]:
+        ranges[-1] = (ranges[-1][0], max(ranges[-1][1], b))
+    else:
+        ranges.append((a, b))
 
-# Recover stale handoff state without permanently disabling embedded LibVLC.
-# A previous interrupted attempt must not make all future DTS selections skip VLC.
-# Recover stale handoff state without permanently disabling embedded LibVLC.
-# Match the startup block by its stable code structure rather than localized toast text.
-startup_pattern = re.compile(
-    r'        try \{\s*\n'
-    r'            val last = getSharedPreferences\("dts_debug", MODE_PRIVATE\)\.getString\("step", null\).*?'
-    r'        \} catch \(_:\s*Throwable\) \{\}\n',
-    re.S,
-)
-startup_new = """        try {
-            val prefs = getSharedPreferences("dts_debug", MODE_PRIVATE)
-            val last = prefs.getString("step", null)
-            if (last != null) {
-                netLog("DTS recovery: previous VLC handoff interrupted at $last; allowing retry")
-            }
-            // Clear legacy permanent lockout and stale in-progress marker.
-            prefs.edit().remove("step").putBoolean("vlc_unsafe", false).apply()
-        } catch (_: Throwable) {}
-"""
-text, startup_count = startup_pattern.subn(startup_new, text, count=1)
-if startup_count != 1:
-    raise SystemExit("Could not locate the DTS startup recovery block; refusing to patch.")
+print("=== CURRENT MainActivity.kt DTS HANDOFF SOURCE ===")
+for a, b in ranges:
+    print(f"--- lines {a + 1}-{b} ---")
+    for n in range(a, b):
+        print(f"{n + 1}: {lines[n]}")
 
-opened_old = """        eng.open(Uri.parse(relayUrl), pos, null, null)
-        crumb("6 opened")
-"""
-opened_new = """        eng.open(Uri.parse(relayUrl), pos, null, null)
-        crumb("6 opened")
-        // LibVLC accepted the media and open request; clear the stale crash marker.
-        clearCrumb()
-"""
-if opened_old not in text:
-    raise SystemExit("Could not locate the LibVLC open marker; refusing to patch.")
-text = text.replace(opened_old, opened_new, 1)
+engine = root / "app/src/main/java/com/cineplanetex/oktv/playback/CinePlanetLibVlcEngine.kt"
+if engine.exists():
+    print("=== CURRENT CinePlanetLibVlcEngine.kt ===")
+    for n, line in enumerate(engine.read_text(encoding="utf-8").splitlines(), 1):
+        print(f"{n}: {line}")
 
-
-source.write_text(text, encoding="utf-8")
-print(f"Patched {source}")
+raise SystemExit("DIAGNOSTIC ONLY: source printed; no source modifications or APK build.")
