@@ -197,18 +197,6 @@ jobs:
           ls -la "$GRADLE_DIR"
           echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
 
-      - name: Apply DTS handoff race fix
-        run: python3 .github/scripts/patch_dts_handoff.py
-
-      - name: Upload extracted project source for DTS inspection
-        uses: actions/upload-artifact@v4
-        with:
-          name: CinePlanetEX-source-snapshot
-          path: ${{ env.PROJECT_ROOT }}/
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 1
-
       - name: Backup existing libokpro.so from extracted zip
         run: |
           mkdir -p "$RUNNER_TEMP/okpro-backup/arm64-v8a" "$RUNNER_TEMP/okpro-backup/armeabi-v7a"
