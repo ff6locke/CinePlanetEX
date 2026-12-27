@@ -197,6 +197,9 @@ jobs:
           ls -la "$GRADLE_DIR"
           echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
 
+      - name: Wait for ExoPlayer renderer shutdown before LibVLC handoff
+        run: python3 .github/scripts/patch_dts_handoff.py
+
       - name: Restore confirmed LibVLC digital passthrough configuration
         run: python3 .github/scripts/patch_dts_engine.py
 
