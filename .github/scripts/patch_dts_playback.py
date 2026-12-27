@@ -13,6 +13,13 @@ engine = engine_path.read_text(encoding="utf-8")
 def rep(src, old, new, label):
     n = src.count(old)
     if n != 1:
+        if n == 0 and label in ("audio cache field", "cache audio groups"):
+            lines = src.splitlines()
+            terms = ("vlcFallback", "vlcHandoff", "onTracksChanged", "currentTracks", "TRACK_TYPE_AUDIO", "ExoPlayer")
+            hits = [(i + 1, line) for i, line in enumerate(lines) if any(term in line for term in terms)]
+            print("SOURCE DIAGNOSTIC " + label)
+            for line_no, line in hits[:100]:
+                print(f"{line_no}: {line}")
         raise SystemExit(f"{label}: expected one exact match, got {n}")
     return src.replace(old, new, 1)
 
