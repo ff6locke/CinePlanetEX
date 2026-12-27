@@ -198,7 +198,7 @@ jobs:
           echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
 
       - name: Apply DTS handoff race fix
-        run: python3 .github/scripts/patch_dts_handoff.py
+        run: python3 .github/scripts/diagnose_dts.py
 
       - name: Backup existing libokpro.so from extracted zip
         run: |
