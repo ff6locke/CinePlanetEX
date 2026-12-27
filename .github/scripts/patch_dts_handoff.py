@@ -45,7 +45,7 @@ replacement = """        // ExoPlayer.stop() is asynchronous. Wait for STATE_IDL
                     try {
                         openLibVlcAt(pos, direct.isNotBlank())
                     } catch (t: Throwable) {
-                        netLog("DTS VLC open failed: \${t.javaClass.simpleName}: \${t.message}")
+                        netLog("DTS VLC open failed: ${t.javaClass.simpleName}: ${t.message}")
                         resumeExoAfterVlcFailure(p, pos)
                     }
                 }
@@ -55,7 +55,7 @@ replacement = """        // ExoPlayer.stop() is asynchronous. Wait for STATE_IDL
             try {
                 openLibVlcAt(pos, lastCloudDirectUrl.isNotBlank())
             } catch (t: Throwable) {
-                netLog("DTS VLC open failed: \${t.javaClass.simpleName}: \${t.message}")
+                netLog("DTS VLC open failed: ${t.javaClass.simpleName}: ${t.message}")
                 resumeExoAfterVlcFailure(p, pos)
             }
         }
