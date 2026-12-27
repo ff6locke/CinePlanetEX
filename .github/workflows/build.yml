@@ -197,6 +197,109 @@ jobs:
           ls -la "$GRADLE_DIR"
           echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
 
+      - name: Apply DTS playback handoff patch
+        env:
+          PROJECT_ROOT: ./CinePlanetEX_extracted
+        run: |
+          python3 .github/scripts/patch_dts_handoff.py
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root = Path(os.environ["PROJECT_ROOT"])
+          main_path = root / "app/src/main/java/com/cineplanetex/oktv/MainActivity.kt"
+          engine_path = root / "app/src/main/java/com/cineplanetex/oktv/playback/CinePlanetLibVlcEngine.kt"
+          main = main_path.read_text(encoding="utf-8")
+          engine = engine_path.read_text(encoding="utf-8")
+
+          # Keep remote rewind/forward controls attached to whichever engine owns playback.
+          pairs = [
+            ('''                    exoPlayer?.let { p ->
+                                  val target = maxOf(0L, p.currentPosition - 15000L)
+                                  p.seekTo(target)
+            ''','''                    exoPlayer?.let { p ->
+                                  val vlc = vlcEngine
+                                  val current = vlc?.currentTimeMs() ?: p.currentPosition
+                                  val target = (current - 15000L).coerceAtLeast(0L)
+                                  if (vlc != null) vlc.seekTo(target) else p.seekTo(target)
+            '''),
+            ('''                    exoPlayer?.let { p ->
+                                  val dur = if (p.duration > 0) p.duration else Long.MAX_VALUE
+                                  val target = minOf(dur, p.currentPosition + 15000L)
+                                  p.seekTo(target)
+            ''','''                    exoPlayer?.let { p ->
+                                  val vlc = vlcEngine
+                                  val current = vlc?.currentTimeMs() ?: p.currentPosition
+                                  val duration = vlc?.durationMs() ?: p.duration
+                                  val dur = if (duration > 0L) duration else Long.MAX_VALUE
+                                  val target = minOf(dur, current + 15000L)
+                                  if (vlc != null) vlc.seekTo(target) else p.seekTo(target)
+            ''')
+          ]
+          for old, new in pairs:
+            if old in main: main = main.replace(old, new, 1)
+
+          # Apply the initial network-stream seek after VLC has entered Playing.
+          if "pendingStartPositionMs" not in engine:
+            old = '''    private var attachedLayout: VLCVideoLayout? = null
+              private var released = false
+          '''
+            new = '''    private var attachedLayout: VLCVideoLayout? = null
+              private var released = false
+              private var pendingStartPositionMs = 0L
+              private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+          '''
+            if old not in engine: raise SystemExit("DTS patch: VLC engine state anchor missing")
+            engine = engine.replace(old, new, 1)
+            old = '''        log("VLC_AUDIO output=android_audiotrack selected=$outputSelected digital_passthrough=$digitalOutputEnabled")
+              }
+          '''
+            new = '''        log("VLC_AUDIO output=android_audiotrack selected=$outputSelected digital_passthrough=$digitalOutputEnabled")
+                  mediaPlayer.setEventListener { event ->
+                      if (event.type == MediaPlayer.Event.Playing) {
+                          val target = pendingStartPositionMs
+                          if (target > 0L) {
+                              pendingStartPositionMs = 0L
+                              mainHandler.postDelayed({
+                                  if (!released) {
+                                      mediaPlayer.setTime(target)
+                                      log("VLC_START_SEEK applied=$target current=${mediaPlayer.time}")
+                                  }
+                              }, 500L)
+                          }
+                      }
+                  }
+              }
+          '''
+            if old not in engine: raise SystemExit("DTS patch: VLC event-listener anchor missing")
+            engine = engine.replace(old, new, 1)
+            old = '''        if (startPositionMs > 0L) mediaPlayer.setTime(startPositionMs)
+              mediaPlayer.play()
+          '''
+            new = '''        // Network startup can reset a pre-play seek; apply it after Playing.
+              pendingStartPositionMs = startPositionMs.coerceAtLeast(0L)
+              mediaPlayer.play()
+          '''
+            if old not in engine: raise SystemExit("DTS patch: VLC open seek anchor missing")
+            engine = engine.replace(old, new, 1)
+            old = '''    fun seekTo(positionMs: Long) { if (!released) mediaPlayer.setTime(positionMs.coerceAtLeast(0L)) }
+          '''
+            new = '''    fun seekTo(positionMs: Long) {
+                  if (released) return
+                  val target = positionMs.coerceAtLeast(0L)
+                  pendingStartPositionMs = 0L
+                  mediaPlayer.setTime(target)
+                  log("VLC_SEEK requested=$target current=${mediaPlayer.time}")
+              }
+          '''
+            if old not in engine: raise SystemExit("DTS patch: VLC seek method anchor missing")
+            engine = engine.replace(old, new, 1)
+
+          main_path.write_text(main, encoding="utf-8")
+          engine_path.write_text(engine, encoding="utf-8")
+          print("DTS playback corrections applied to extracted project")
+          PY
+          grep -R "DTS playback corrections applied\|VLC_START_SEEK applied\|VLC_SEEK requested" -n "$PROJECT_ROOT/app/src/main/java"
+
       - name: Backup existing libokpro.so from extracted zip
         run: |
           mkdir -p "$RUNNER_TEMP/okpro-backup/arm64-v8a" "$RUNNER_TEMP/okpro-backup/armeabi-v7a"
