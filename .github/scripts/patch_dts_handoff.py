@@ -133,5 +133,48 @@ if old_controller not in text:
     raise SystemExit("Could not find PlayerView controller setup")
 text = text.replace(old_controller, new_controller, 1)
 
+# Route the PlayerView seek-bar scrub to the active LibVLC clock.
+if "private var vlcTimeBarListener" not in text:
+    anchor = "    private var vlcStarting = false"
+    if anchor not in text:
+        raise SystemExit("Could not locate vlcStarting property")
+    text = text.replace(anchor, anchor + '\n    private var vlcTimeBarListener: androidx.media3.ui.TimeBar.OnScrubListener? = null', 1)
+
+old_open_controls = '''        playerView.showController()
+        playerView.post {
+'''
+new_open_controls = '''        playerView.showController()
+        val timeBar = playerView.findViewById<androidx.media3.ui.TimeBar>(androidx.media3.ui.R.id.exo_progress)
+        vlcTimeBarListener?.let { timeBar?.removeListener(it) }
+        val vlcScrubber = object : androidx.media3.ui.TimeBar.OnScrubListener {
+            override fun onScrubStart(timeBar: androidx.media3.ui.TimeBar, position: Long) {}
+            override fun onScrubMove(timeBar: androidx.media3.ui.TimeBar, position: Long) {}
+            override fun onScrubStop(timeBar: androidx.media3.ui.TimeBar, position: Long, canceled: Boolean) {
+                if (!canceled) vlcEngine?.seekTo(position)
+            }
+        }
+        timeBar?.addListener(vlcScrubber)
+        vlcTimeBarListener = vlcScrubber
+        playerView.post {
+'''
+if old_open_controls not in text:
+    raise SystemExit("Could not locate PlayerView controls for VLC seek routing")
+text = text.replace(old_open_controls, new_open_controls, 1)
+
+old_stop_head = '''        val pos = eng.currentTimeMs()
+        eng.release()
+'''
+new_stop_head = '''        val pos = eng.currentTimeMs()
+        try {
+            val timeBar = playerView.findViewById<androidx.media3.ui.TimeBar>(androidx.media3.ui.R.id.exo_progress)
+            vlcTimeBarListener?.let { timeBar?.removeListener(it) }
+            vlcTimeBarListener = null
+        } catch (_: Throwable) {}
+        eng.release()
+'''
+if old_stop_head not in text:
+    raise SystemExit("Could not locate VLC stop path to remove seek listener")
+text = text.replace(old_stop_head, new_stop_head, 1)
+
 source.write_text(text, encoding="utf-8")
 print("Patched DTS handoff: ExoPlayer stop + wait for STATE_IDLE before LibVLC opens")
