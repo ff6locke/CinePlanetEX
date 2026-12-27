@@ -20,6 +20,16 @@ def rep(src, old, new, label):
             print("SOURCE DIAGNOSTIC " + label)
             for line_no, line in hits[:100]:
                 print(f"{line_no}: {line}")
+            print("SOURCE WINDOW MainActivity.kt lines 130-330")
+            for line_no, line in enumerate(lines[129:330], 130):
+                print(f"{line_no}: {line}")
+            print("SOURCE WINDOW MainActivity.kt lines 2540-2605")
+            for line_no, line in enumerate(lines[2539:2605], 2540):
+                print(f"{line_no}: {line}")
+            engine_lines = engine.splitlines()
+            print("SOURCE WINDOW CinePlanetLibVlcEngine.kt lines 1-260")
+            for line_no, line in enumerate(engine_lines[:260], 1):
+                print(f"{line_no}: {line}")
         raise SystemExit(f"{label}: expected one exact match, got {n}")
     return src.replace(old, new, 1)
 
