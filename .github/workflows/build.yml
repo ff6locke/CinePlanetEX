@@ -197,8 +197,8 @@ jobs:
           ls -la "$GRADLE_DIR"
           echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
 
-      - name: Apply DTS handoff race fix
-        run: python3 .github/scripts/diagnose_dts.py
+      - name: Restore confirmed LibVLC digital passthrough configuration
+        run: python3 .github/scripts/patch_dts_engine.py
 
       - name: Backup existing libokpro.so from extracted zip
         run: |
