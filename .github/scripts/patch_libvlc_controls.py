@@ -146,17 +146,38 @@ if start < 0 or end < 0: raise SystemExit("VLC audio dialog function not found")
 dialog = """    private fun showVlcAudioTrackDialog() {
         val engine = vlcEngine ?: return
         val deadline = android.os.SystemClock.uptimeMillis() + 6000L
+        fun friendlyName(raw: String, index: Int): String {
+            val value = raw.trim()
+            val lower = value.lowercase()
+            val codec = if (lower.contains("dts")) "DTS" else ""
+            val channels = when {
+                Regex("(?i)(51|5\\.1)").containsMatchIn(value) -> "5.1"
+                Regex("(?i)(71|7\\.1)").containsMatchIn(value) -> "7.1"
+                else -> ""
+            }
+            val details = listOf(codec, channels).filter { it.isNotBlank() }.joinToString(" ")
+            return if (details.isNotBlank()) "Audio ${index + 1} · $details  ($value)" else "Audio ${index + 1}  ($value)"
+        }
         fun loadTracks() {
             if (vlcEngine !== engine) return
             val tracks = engine.audioTrackOptions()
             if (tracks.isNotEmpty()) {
-                netLog("VLC_UI audio tracks count=${tracks.size}: ${tracks.joinToString { it.second }}")
+                val currentId = engine.currentAudioTrackId()
+                val currentIndex = tracks.indexOfFirst { it.first == currentId }
+                val labels = tracks.mapIndexed { index, track -> friendlyName(track.second, index) }
+                netLog("VLC_UI audio tracks count=${tracks.size} current=$currentId ids=${tracks.joinToString { "${it.first}:${it.second}" }}")
                 android.app.AlertDialog.Builder(this)
                     .setTitle("Audio track")
-                    .setItems(tracks.map { it.second }.toTypedArray()) { _, which ->
+                    .setSingleChoiceItems(labels.toTypedArray(), currentIndex) { dialog, which ->
                         val selected = tracks[which]
-                        engine.selectAudioTrack(selected.first)
-                        netLog("VLC_UI selected audio track id=${selected.first} name=${selected.second}")
+                        val accepted = engine.selectAudioTrack(selected.first)
+                        netLog("VLC_UI selected audio track id=${selected.first} name=${selected.second} accepted=$accepted")
+                        if (accepted) {
+                            Toast.makeText(this, "Audio track selected", Toast.LENGTH_SHORT).show()
+                            dialog.dismiss()
+                        } else {
+                            Toast.makeText(this, "LibVLC could not switch this audio track", Toast.LENGTH_LONG).show()
+                        }
                     }
                     .setNegativeButton("Cancel", null)
                     .show()
