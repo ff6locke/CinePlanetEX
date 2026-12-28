@@ -170,7 +170,7 @@ old_stop_head = '''        val pos = eng.currentTimeMs()
 '''
 new_stop_head = '''        val pos = eng.currentTimeMs()
         try {
-            val timeBar = playerView.findViewById<androidx.media3.ui.TimeBar>(androidx.media3.ui.R.id.exo_progress)
+            val timeBar = playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_progress) as? androidx.media3.ui.TimeBar
             vlcTimeBarListener?.let { timeBar?.removeListener(it) }
             vlcTimeBarListener = null
         } catch (_: Throwable) {}
