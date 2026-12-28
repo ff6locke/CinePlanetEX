@@ -413,8 +413,8 @@ if "private fun pipeLoopbackHttp(" not in relay_text:
     helper = r'''    // Tunnel the in-app proxy's HTTP response bytes unchanged.
     private fun pipeLoopbackHttp(url: URL, method: String, range: String?, clientOut: OutputStream) {
         val port = if (url.port > 0) url.port else 80
-        val path = (url.rawPath.takeIf { it.isNotBlank() } ?: "/") +
-            (url.rawQuery?.let { "?$it" } ?: "")
+        val path = (url.path.takeIf { it.isNotBlank() } ?: "/") +
+            (url.query?.let { "?$it" } ?: "")
         Socket().use { upstream ->
             upstream.connect(InetSocketAddress(url.host, port), 15000)
             upstream.soTimeout = 120000
