@@ -66,6 +66,9 @@ method_anchor = "    fun currentTimeMs(): Long = if (released) 0L else mediaPlay
 if method_anchor not in text:
     raise SystemExit("Could not find LibVLC currentTimeMs method")
 
+if "fun durationMs()" not in text:
+    text = text.replace(method_anchor, method_anchor + '    fun durationMs(): Long = if (released) 0L else mediaPlayer.length.coerceAtLeast(0L)\n', 1)
+
 audio_anchor = '    fun durationMs(): Long = if (released) 0L else mediaPlayer.length.coerceAtLeast(0L)\n'
 if "fun audioTrackOptions()" not in text:
     if audio_anchor not in text:
@@ -77,9 +80,6 @@ if "fun audioTrackOptions()" not in text:
         + '    fun selectAudioTrack(trackId: Int) { if (!released) runCatching { mediaPlayer.setAudioTrack(trackId) } }\n',
         1
     )
-
-if "fun durationMs()" not in text:
-    text = text.replace(method_anchor, method_anchor + '    fun durationMs(): Long = if (released) 0L else mediaPlayer.length.coerceAtLeast(0L)\n', 1)
 
 source.write_text(text, encoding="utf-8")
 print(f"Restored #634 Android AudioTrack digital passthrough setup in {source}")
