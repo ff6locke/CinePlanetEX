@@ -76,8 +76,8 @@ if "fun audioTrackOptions()" not in text:
     text = text.replace(
         audio_anchor,
         audio_anchor
-        + '    private fun audioCodecLabel(codec: Int): String {\n'
-        + '        val fourcc = (0..3).map { shift -> ((codec ushr (shift * 8)) and 0xff).toChar() }.joinToString("").trim().lowercase()\n'
+        + '    private fun audioCodecLabel(codec: String): String {\n'
+        + '        val fourcc = codec.trim().lowercase()\n'
         + '        return when {\n'
         + '            fourcc.startsWith("dts") -> "DTS"\n'
         + '            fourcc == "mp4a" || fourcc.startsWith("aac") -> "AAC"\n'
@@ -93,12 +93,14 @@ if "fun audioTrackOptions()" not in text:
         + '        }\n'
         + '    }\n'
         + '    fun audioTrackOptions(): List<Pair<Int, String>> = if (released) emptyList() else runCatching {\n'
-        + '        val codecById = mediaPlayer.audioTracks?.associate { it.id to it.codec } ?: emptyMap()\n'
+        + '        val metadataById = mediaPlayer.media?.let { media -> (0 until media.trackCount).mapNotNull { index -> runCatching { media.getTrack(index) as? Media.AudioTrack }.getOrNull() }.associateBy { it.id } } ?: emptyMap()\n'
         + '        mediaPlayer.audioTracks?.mapIndexed { index, track ->\n'
-        + '            val codecLabel = audioCodecLabel(codecById[track.id] ?: 0)\n'
+        + '            val metadata = metadataById[track.id]\n'
+        + '            val codecLabel = audioCodecLabel(metadata?.codec.orEmpty())\n'
+        + '            val channelLabel = when (metadata?.channels ?: 0) { 1 -> "Mono"; 2 -> "Stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> "" }\n'
         + '            val name = track.name.orEmpty()\n'
         + '            val safeName = if (name.isBlank() || name.contains("raw", ignoreCase = true) || name.startsWith("default_", ignoreCase = true)) "" else name\n'
-        + '            val label = when { codecLabel.isNotBlank() && safeName.isNotBlank() -> "$codecLabel - $safeName"; codecLabel.isNotBlank() -> codecLabel; safeName.isNotBlank() -> safeName; else -> "Audio ${index + 1}" }\n'
+        + '            val label = listOf(codecLabel, channelLabel).filter { it.isNotBlank() }.joinToString(" ").ifBlank { safeName.ifBlank { "Audio ${index + 1}" } }\n'
         + '            Pair(track.id, label)\n'
         + '        } ?: emptyList()\n'
         + '    }.getOrDefault(emptyList())\n'
