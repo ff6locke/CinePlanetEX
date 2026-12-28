@@ -151,10 +151,12 @@ old_open_controls = '''        playerView.showController()
         playerView.post {
             playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
 '''
-new_open_controls = '''        // Publish VLC before starting the polling clock; otherwise its first tick exits.
+new_open_controls = '''        // LibVLC owns playback now: hide ExoPlayer's controller and use VLC controls.
         vlcEngine = eng
-        playerView.showController()
+        playerView.useController = false
+        playerView.hideController()
         playerView.setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_NEVER)
+        showVlcControls(eng)
         vlcProgressRunnable?.let { vlcProgressHandler.removeCallbacks(it) }
         val vlcClock = object : Runnable {
             override fun run() {
