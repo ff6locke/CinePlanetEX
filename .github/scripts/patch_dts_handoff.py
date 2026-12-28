@@ -146,7 +146,7 @@ old_open_controls = '''        playerView.showController()
             playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
 '''
 new_open_controls = '''        playerView.showController()
-        val timeBar = playerView.findViewById<androidx.media3.ui.TimeBar>(androidx.media3.ui.R.id.exo_progress)
+        val timeBar = playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_progress) as? androidx.media3.ui.TimeBar
         vlcTimeBarListener?.let { timeBar?.removeListener(it) }
         val vlcScrubber = object : androidx.media3.ui.TimeBar.OnScrubListener {
             override fun onScrubStart(timeBar: androidx.media3.ui.TimeBar, position: Long) {}
