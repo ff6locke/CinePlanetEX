@@ -206,6 +206,9 @@ jobs:
       - name: Add Media3 LibVLC player adapter
         run: python3 .github/scripts/patch_libvlc_adapter.py
 
+      - name: Connect LibVLC to existing PlayerView and remove separate VLC controls
+        run: python3 .github/scripts/patch_libvlc_ui.py
+
       - name: Export extracted Android source for player-adapter work
         run: |
           mkdir -p "$RUNNER_TEMP/cineplanet-source"
