@@ -366,7 +366,7 @@ if "private fun showVlcControls(" not in text:
         "    private fun showTrackSelectorDialog(trackType: Int, dialogTitle: String) {\n        if (vlcEngine != null && trackType == C.TRACK_TYPE_AUDIO) { showVlcAudioTrackDialog(); return }",
         1
     )
-    text = text.replace("        playerView.showController()", "        playerView.useController = false\n        showVlcControls(eng)", 1)
+    text = text.replace("        playerView.showController()", "        playerView.useController = true\n        playerView.showController()", 1)
     clock_start = text.find("val vlcClock")
     clock_anchor = "                    if (duration > 0L) {"
     clock_pos = text.find(clock_anchor, clock_start)
