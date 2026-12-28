@@ -217,5 +217,21 @@ for candidate in root.rglob("*"):
         if re.search(r"(?i)(refresh|buffer|timeout|30000|30_000|30\\s*\\*\\s*1000)", line):
             print(f"BUFFER_SCAN {candidate.relative_to(root)}:{number}: {line.strip()[:350]}")
 
+
+# Diagnostic: expose the actual LibVLC clock and track-return paths in Actions logs.
+for candidate in root.rglob("CinePlanetLibVlcEngine.kt"):
+    lines = candidate.read_text(encoding="utf-8").splitlines()
+    print("=== VLC ENGINE SOURCE DIAGNOSTIC ===")
+    for i, line in enumerate(lines):
+        if any(k in line for k in ("currentTimeMs", "durationMs", "seekTo(", "setEventListener", "MediaPlayer.Event", "play()", "pause()", "release()")):
+            lo, hi = max(0, i - 3), min(len(lines), i + 5)
+            for n in range(lo, hi):
+                print(f"VLC_ENGINE {n+1}: {lines[n][:300]}")
+for key in ("private fun stopLibVlcHandoff", "private fun handoffForDts", "override fun onTracksChanged", "private fun openLibVlcAt"):
+    i = text.find(key)
+    if i >= 0:
+        print(f"=== MAIN ACTIVITY {key} ===")
+        print(text[i:i+6500])
+
 source.write_text(text, encoding="utf-8")
 print("Patched DTS handoff: ExoPlayer stop + wait for STATE_IDLE before LibVLC opens")
