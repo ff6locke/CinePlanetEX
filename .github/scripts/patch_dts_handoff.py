@@ -391,7 +391,7 @@ relay_text = relay_source.read_text(encoding="utf-8")
 if "private fun pipeLoopbackHttp(" not in relay_text:
     relay_text = relay_text.replace(
         "import java.net.InetAddress\n",
-        "import java.net.InetAddress\nimport java.net.InetSocketAddress\nimport java.net.URL\nimport java.io.BufferedInputStream\nimport java.io.BufferedOutputStream\n",
+        "import java.net.InetAddress\nimport java.net.InetSocketAddress\nimport java.io.BufferedInputStream\nimport java.io.BufferedOutputStream\n",
         1
     )
     old_request = "                reader.readLine() ?: return\n                var range: String? = null"
@@ -445,6 +445,7 @@ if "private fun pipeLoopbackHttp(" not in relay_text:
     }
 
 '''
+    helper = helper.replace(r"\${", "${")
     anchor = "    private fun writeStatus(out: OutputStream, code: Int, msg: String) {"
     if anchor not in relay_text:
         raise SystemExit("Could not locate relay helper insertion point")
