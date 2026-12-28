@@ -10,7 +10,7 @@ field = "    private var vlcEngine: com.cineplanetex.oktv.playback.CinePlanetLib
 if "private var vlcAdapter:" not in s:
     if field not in s:
         raise SystemExit("Could not locate vlcEngine field")
-    s = s.replace(field, field + "    private var vlcAdapter: com.cineplanetex.oktv.playback.CinePlanetLibVlcPlayerAdapter? = null\n", 1)
+    s = s.replace(field, field + "    private var vlcAdapter: com.cineplanetex.oktv.playback.CinePlanetLibVlcPlayerAdapter? = null\n    private var vlcSpinnerViewGuard: Runnable? = null\n", 1)
 
 start = s.find("        // LibVLC owns playback now: hide ExoPlayer's controller and use VLC controls.")
 end_marker = '        netLog("DTS handoff to libVLC pos=$pos direct=$useDirect")'
@@ -24,6 +24,20 @@ replacement = """        // LibVLC is the playback engine; expose it through the
         val adapter = com.cineplanetex.oktv.playback.CinePlanetLibVlcPlayerAdapter(eng)
         vlcAdapter = adapter
         playerView.player = adapter
+        // Keep the Media3-only center loading view hidden while LibVLC owns playback.
+        val spinnerGuard = object : Runnable {
+            override fun run() {
+                if (vlcEngine != null) {
+                    val spinner = playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_buffering)
+                    spinner?.visibility = View.GONE
+                    spinner?.alpha = 0f
+                    spinner?.isClickable = false
+                    mainHandler.postDelayed(this, 250L)
+                }
+            }
+        }
+        vlcSpinnerViewGuard = spinnerGuard
+        mainHandler.post(spinnerGuard)
         playerView.useController = true
         playerView.setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
         playerView.showController()
