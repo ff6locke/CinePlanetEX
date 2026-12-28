@@ -93,7 +93,7 @@ if "fun audioTrackOptions()" not in text:
         + '        }\n'
         + '    }\n'
         + '    fun audioTrackOptions(): List<Pair<Int, String>> = if (released) emptyList() else runCatching {\n'
-        + '        val codecById = mediaPlayer.media?.tracks?.associate { it.id to it.codec } ?: emptyMap()\n'
+        + '        val codecById = mediaPlayer.audioTracks?.associate { it.id to it.codec } ?: emptyMap()\n'
         + '        mediaPlayer.audioTracks?.mapIndexed { index, track ->\n'
         + '            val codecLabel = audioCodecLabel(codecById[track.id] ?: 0)\n'
         + '            val name = track.name.orEmpty()\n'
