@@ -151,7 +151,9 @@ old_open_controls = '''        playerView.showController()
         playerView.post {
             playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
 '''
-new_open_controls = '''        playerView.showController()
+new_open_controls = '''        // Publish VLC before starting the polling clock; otherwise its first tick exits.
+        vlcEngine = eng
+        playerView.showController()
         playerView.setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_NEVER)
         vlcProgressRunnable?.let { vlcProgressHandler.removeCallbacks(it) }
         val vlcClock = object : Runnable {
@@ -159,6 +161,8 @@ new_open_controls = '''        playerView.showController()
                 val active = vlcEngine
                 if (active != null) {
                     val bar = playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_progress) as? androidx.media3.ui.TimeBar
+                    // Suppress the stale ExoPlayer spinner while LibVLC owns playback.
+                    playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
                     val duration = active.durationMs()
                     if (duration > 0L) {
                         bar?.setDuration(duration)
@@ -189,6 +193,15 @@ new_open_controls = '''        playerView.showController()
 if old_open_controls not in text:
     raise SystemExit("Could not locate PlayerView controls for VLC seek routing")
 text = text.replace(old_open_controls, new_open_controls, 1)
+
+# Remove the old late assignment because VLC is now published before the polling loop.
+old_engine_assignment = '''        vlcEngine = eng
+        netLog("DTS handoff to libVLC pos=$pos direct=$useDirect")
+'''
+if old_engine_assignment not in text:
+    raise SystemExit("Could not find trailing LibVLC engine assignment")
+text = text.replace(old_engine_assignment, '''        netLog("DTS handoff to libVLC pos=$pos direct=$useDirect")
+''', 1)
 
 old_stop_head = '''        val pos = eng.currentTimeMs()
         eng.release()
