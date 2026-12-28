@@ -206,8 +206,10 @@ jobs:
       - name: Export extracted Android source for player-adapter work
         run: |
           mkdir -p "$RUNNER_TEMP/cineplanet-source"
-          cp -a "$PROJECT_ROOT/app/src/main/java" "$RUNNER_TEMP/cineplanet-source/"
+          cp -a "$PROJECT_ROOT/app/src/main" "$RUNNER_TEMP/cineplanet-source/"
           cp "$PROJECT_ROOT/app/build.gradle.kts" "$RUNNER_TEMP/cineplanet-source/"
+          echo "=== Exported Android source files ==="
+          find "$RUNNER_TEMP/cineplanet-source/main" -type f | sort
           cd "$RUNNER_TEMP"
           zip -qr cineplanet-android-source.zip cineplanet-source
 
