@@ -62,11 +62,11 @@ if open_old not in text:
     raise SystemExit("Could not find LibVLC open/start-position block")
 text = text.replace(open_old, open_new, 1)
 
-method_anchor = "    fun currentTimeMs(): Long = if (released) 0L else mediaPlayer.time.coerceAtLeast(0L)\\n"
+method_anchor = "    fun currentTimeMs(): Long = if (released) 0L else mediaPlayer.time.coerceAtLeast(0L)\n"
 if method_anchor not in text:
     raise SystemExit("Could not find LibVLC currentTimeMs method")
 if "fun durationMs()" not in text:
-    text = text.replace(method_anchor, method_anchor + '    fun durationMs(): Long = if (released) 0L else mediaPlayer.length.coerceAtLeast(0L)\\n', 1)
+    text = text.replace(method_anchor, method_anchor + '    fun durationMs(): Long = if (released) 0L else mediaPlayer.length.coerceAtLeast(0L)\n', 1)
 
 source.write_text(text, encoding="utf-8")
 print(f"Restored #634 Android AudioTrack digital passthrough setup in {source}")
