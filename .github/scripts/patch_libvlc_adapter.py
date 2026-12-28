@@ -45,7 +45,14 @@ open_new = """        // Keep one permanent event listener so the Media3 adapter
         mediaPlayer.setEventListener(object : MediaPlayer.EventListener {
             override fun onEvent(event: MediaPlayer.Event) {
                 when (event.type) {
-                    MediaPlayer.Event.Opening, MediaPlayer.Event.Buffering -> buffering = true
+                    MediaPlayer.Event.Opening -> buffering = true
+                    MediaPlayer.Event.Buffering -> {
+                        // LibVLC also emits Buffering callbacks during playback.
+                        // Do not leave the UI stuck in BUFFERING after the first Playing event.
+                        val percent = event.buffering
+                        buffering = !started && percent < 100f
+                        android.util.Log.d("CinePlanetVLC", "VLC_BUFFERING percent=$percent started=$started loading=$buffering")
+                    }
                     MediaPlayer.Event.Playing -> {
                         buffering = false
                         started = true
