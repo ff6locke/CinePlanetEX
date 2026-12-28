@@ -279,5 +279,109 @@ for key in ("private fun stopLibVlcHandoff", "private fun handoffForDts", "overr
         print(f"=== MAIN ACTIVITY {key} ===")
         print(text[i:i+6500])
 
+
+# Add a minimal controller owned by LibVLC while DTS playback is active.
+if "private fun showVlcControls(" not in text:
+    vlc_controls = r'''    private var vlcControlsView: android.view.View? = null
+    private var vlcSeekBar: android.widget.SeekBar? = null
+    private var vlcClockLabel: android.widget.TextView? = null
+
+    private fun showVlcControls(engine: com.cineplanetex.oktv.playback.CinePlanetLibVlcEngine) {
+        val parent = playerView.parent as? android.view.ViewGroup ?: return
+        hideVlcControls()
+        val panel = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(16, 8, 16, 8)
+            setBackgroundColor(0xCC101010.toInt())
+        }
+        val row = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+        val play = android.widget.Button(this).apply {
+            text = "Pause"
+            setOnClickListener {
+                if (engine.isPlaying()) { engine.pause(); text = "Play" }
+                else { engine.play(); text = "Pause" }
+            }
+        }
+        val clock = android.widget.TextView(this).apply {
+            setTextColor(android.graphics.Color.WHITE)
+            text = "00:00"
+            gravity = android.view.Gravity.CENTER
+        }
+        val audio = android.widget.Button(this).apply {
+            text = "Audio"
+            setOnClickListener { showVlcAudioTrackDialog() }
+        }
+        row.addView(play, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(clock, android.widget.LinearLayout.LayoutParams(0, -2, 2f))
+        row.addView(audio, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
+        val seek = android.widget.SeekBar(this).apply {
+            max = 1000
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: android.widget.SeekBar, p: Int, user: Boolean) {}
+                override fun onStartTrackingTouch(s: android.widget.SeekBar) {}
+                override fun onStopTrackingTouch(s: android.widget.SeekBar) {
+                    val d = vlcEngine?.durationMs() ?: 0L
+                    if (d > 0L) vlcEngine?.seekTo(d * s.progress / 1000L)
+                }
+            })
+        }
+        panel.addView(row)
+        panel.addView(seek)
+        parent.addView(panel, android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM))
+        vlcControlsView = panel
+        vlcSeekBar = seek
+        vlcClockLabel = clock
+    }
+
+    private fun hideVlcControls() {
+        vlcControlsView?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+        vlcControlsView = null
+        vlcSeekBar = null
+        vlcClockLabel = null
+    }
+
+    private fun showVlcAudioTrackDialog() {
+        val tracks = vlcEngine?.audioTrackOptions() ?: emptyList()
+        if (tracks.isEmpty()) {
+            Toast.makeText(this, "No LibVLC audio tracks", Toast.LENGTH_SHORT).show()
+            return
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Audio track")
+            .setItems(tracks.map { it.second }.toTypedArray()) { _, which ->
+                vlcEngine?.selectAudioTrack(tracks[which].first)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+'''
+    text = text.replace(
+        "    private fun showTrackSelectorDialog(trackType: Int, dialogTitle: String) {",
+        vlc_controls + "    private fun showTrackSelectorDialog(trackType: Int, dialogTitle: String) {",
+        1
+    )
+    text = text.replace(
+        "    private fun showTrackSelectorDialog(trackType: Int, dialogTitle: String) {",
+        "    private fun showTrackSelectorDialog(trackType: Int, dialogTitle: String) {\\n        if (vlcEngine != null && trackType == C.TRACK_TYPE_AUDIO) { showVlcAudioTrackDialog(); return }",
+        1
+    )
+    text = text.replace("        playerView.showController()", "        playerView.useController = false\\n        showVlcControls(eng)", 1)
+    text = text.replace(
+        "                    if (duration > 0L) {",
+        "                    if (duration > 0L) {\\n                        vlcSeekBar?.progress = ((active.currentTimeMs().coerceAtMost(duration) * 1000L) / duration).toInt()\\n                        vlcClockLabel?.text = android.text.format.DateUtils.formatElapsedTime(active.currentTimeMs() / 1000L) + \\" / \\" + android.text.format.DateUtils.formatElapsedTime(duration / 1000L)",
+        1
+    )
+    text = text.replace(
+        "        val pos = eng.currentTimeMs()",
+        "        val pos = eng.currentTimeMs()\\n        hideVlcControls()\\n        playerView.useController = true",
+        1
+    )
+    text = text.replace(
+        "        vlcEngine = null\\n        vlcLayout?.visibility = View.GONE",
+        "        vlcEngine = null\\n        hideVlcControls()\\n        playerView.useController = true\\n        vlcLayout?.visibility = View.GONE",
+        1
+    )
+
 source.write_text(text, encoding="utf-8")
 print("Patched DTS handoff: ExoPlayer stop + wait for STATE_IDLE before LibVLC opens")
