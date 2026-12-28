@@ -76,16 +76,16 @@ if "fun audioTrackOptions()" not in text:
     text = text.replace(
         audio_anchor,
         audio_anchor
-        + '    fun audioTrackOptions(): List<Pair<Int, String>> = if (released) emptyList() else runCatching { mediaPlayer.audioTracks?.map { Pair(it.id, it.name ?: "Track \${it.id}") } ?: emptyList() }.getOrDefault(emptyList())\\n'
-        + '    fun currentAudioTrackId(): Int = if (released) -1 else runCatching { mediaPlayer.audioTrack }.getOrDefault(-1)\\n'
-        + '    fun selectAudioTrack(trackId: Int): Boolean {\\n'
-        + '        if (released) return false\\n'
-        + '        val before = currentAudioTrackId()\\n'
-        + '        val accepted = runCatching { mediaPlayer.setAudioTrack(trackId) }.getOrDefault(false)\\n'
-        + '        val after = currentAudioTrackId()\\n'
-        + '        android.util.Log.i("CinePlanetVLC", "VLC_AUDIO_SELECT id=$trackId before=$before accepted=$accepted after=$after")\\n'
-        + '        return accepted\\n'
-        + '    }\\n',
+        + '    fun audioTrackOptions(): List<Pair<Int, String>> = if (released) emptyList() else runCatching { mediaPlayer.audioTracks?.map { Pair(it.id, it.name ?: "Track ${it.id}") } ?: emptyList() }.getOrDefault(emptyList())\n'
+        + '    fun currentAudioTrackId(): Int = if (released) -1 else runCatching { mediaPlayer.audioTrack }.getOrDefault(-1)\n'
+        + '    fun selectAudioTrack(trackId: Int): Boolean {\n'
+        + '        if (released) return false\n'
+        + '        val before = currentAudioTrackId()\n'
+        + '        val accepted = runCatching { mediaPlayer.setAudioTrack(trackId) }.getOrDefault(false)\n'
+        + '        val after = currentAudioTrackId()\n'
+        + '        android.util.Log.i("CinePlanetVLC", "VLC_AUDIO_SELECT id=$trackId before=$before accepted=$accepted after=$after")\n'
+        + '        return accepted\n'
+        + '    }\n',
         1
     )
 
