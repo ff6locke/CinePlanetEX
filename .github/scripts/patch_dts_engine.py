@@ -97,6 +97,7 @@ if "fun audioTrackOptions()" not in text:
         + '        val metadataById = mediaPlayer.media?.let { media -> (0 until media.trackCount).mapNotNull { index -> runCatching { media.getTrack(index) }.getOrNull() }.associateBy { it.id } } ?: emptyMap()\n'
         + '        mediaPlayer.audioTracks?.mapIndexed { index, track ->\n'
         + '            val metadata = metadataById[track.id]\n'
+        + '            android.util.Log.i("CinePlanetVLC", "VLC_AUDIO_META selectable_id=\${track.id} selectable_name=\${track.name} metadata_id=\${metadata?.id} codec=\${metadata?.codec} description=\${metadata?.description}")\n'
         + '            val codecLabel = audioCodecLabel(metadata?.codec.orEmpty())\n'
         + '            val channelLabel = when { nameContainsChannels(track.name.orEmpty(), "7.1") -> "7.1"; nameContainsChannels(track.name.orEmpty(), "5.1") -> "5.1"; nameContainsChannels(track.name.orEmpty(), "stereo") -> "Stereo"; nameContainsChannels(track.name.orEmpty(), "mono") -> "Mono"; else -> "" }\n'
         + '            val name = track.name.orEmpty()\n'
