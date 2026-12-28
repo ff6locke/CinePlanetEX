@@ -151,8 +151,8 @@ dialog = """    private fun showVlcAudioTrackDialog() {
             val lower = value.lowercase()
             val codec = if (lower.contains("dts")) "DTS" else ""
             val channels = when {
-                Regex("(?i)(51|5\\.1)").containsMatchIn(value) -> "5.1"
-                Regex("(?i)(71|7\\.1)").containsMatchIn(value) -> "7.1"
+                Regex("(?i)(51|5[.]1)").containsMatchIn(value) -> "5.1"
+                Regex("(?i)(71|7[.]1)").containsMatchIn(value) -> "7.1"
                 else -> ""
             }
             val details = listOf(codec, channels).filter { it.isNotBlank() }.joinToString(" ")
