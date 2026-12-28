@@ -180,5 +180,19 @@ if old_stop_head not in text:
     raise SystemExit("Could not locate VLC stop path to remove seek listener")
 text = text.replace(old_stop_head, new_stop_head, 1)
 
+
+# Locate the buffering auto-refresh timer in the extracted project before changing it.
+import re
+for candidate in root.rglob("*"):
+    if candidate.suffix.lower() not in {".kt", ".java", ".xml", ".properties"}:
+        continue
+    try:
+        lines = candidate.read_text(encoding="utf-8").splitlines()
+    except Exception:
+        continue
+    for number, line in enumerate(lines, 1):
+        if re.search(r"(?i)(refresh|buffer|timeout|30000|30_000|30\\s*\\*\\s*1000)", line):
+            print(f"BUFFER_SCAN {candidate.relative_to(root)}:{number}: {line.strip()[:350]}")
+
 source.write_text(text, encoding="utf-8")
 print("Patched DTS handoff: ExoPlayer stop + wait for STATE_IDLE before LibVLC opens")
