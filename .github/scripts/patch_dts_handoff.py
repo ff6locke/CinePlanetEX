@@ -372,7 +372,7 @@ if "private fun showVlcControls(" not in text:
     clock_pos = text.find(clock_anchor, clock_start)
     if clock_start < 0 or clock_pos < 0:
         raise SystemExit("Could not find LibVLC clock duration update")
-    clock_insert = "                    if (duration > 0L) {\\n                        vlcSeekBar?.progress = ((active.currentTimeMs().coerceAtMost(duration) * 1000L) / duration).toInt()\\n                        vlcClockLabel?.text = android.text.format.DateUtils.formatElapsedTime(active.currentTimeMs() / 1000L) + \\" / \\" + android.text.format.DateUtils.formatElapsedTime(duration / 1000L)"
+    clock_insert = '                    if (duration > 0L) {\\n                        vlcSeekBar?.progress = ((active.currentTimeMs().coerceAtMost(duration) * 1000L) / duration).toInt()\\n                        vlcClockLabel?.text = android.text.format.DateUtils.formatElapsedTime(active.currentTimeMs() / 1000L) + " / " + android.text.format.DateUtils.formatElapsedTime(duration / 1000L)'
     text = text[:clock_pos] + text[clock_pos:].replace(clock_anchor, clock_insert, 1)
     text = text.replace(
         "        val pos = eng.currentTimeMs()",
