@@ -65,6 +65,19 @@ text = text.replace(open_old, open_new, 1)
 method_anchor = "    fun currentTimeMs(): Long = if (released) 0L else mediaPlayer.time.coerceAtLeast(0L)\n"
 if method_anchor not in text:
     raise SystemExit("Could not find LibVLC currentTimeMs method")
+
+audio_anchor = '    fun durationMs(): Long = if (released) 0L else mediaPlayer.length.coerceAtLeast(0L)\n'
+if "fun audioTrackOptions()" not in text:
+    if audio_anchor not in text:
+        raise SystemExit("Could not find LibVLC duration method for audio-track API")
+    text = text.replace(
+        audio_anchor,
+        audio_anchor
+        + '    fun audioTrackOptions(): List<Pair<Int, String>> = if (released) emptyList() else runCatching { mediaPlayer.audioTracks?.map { Pair(it.id, it.name ?: "Track \${it.id}") } ?: emptyList() }.getOrDefault(emptyList())\n'
+        + '    fun selectAudioTrack(trackId: Int) { if (!released) runCatching { mediaPlayer.setAudioTrack(trackId) } }\n',
+        1
+    )
+
 if "fun durationMs()" not in text:
     text = text.replace(method_anchor, method_anchor + '    fun durationMs(): Long = if (released) 0L else mediaPlayer.length.coerceAtLeast(0L)\n', 1)
 
