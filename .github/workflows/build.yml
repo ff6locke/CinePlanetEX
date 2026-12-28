@@ -203,6 +203,21 @@ jobs:
       - name: Restore confirmed LibVLC digital passthrough configuration
         run: python3 .github/scripts/patch_dts_engine.py
 
+      - name: Export extracted Android source for player-adapter work
+        run: |
+          mkdir -p "$RUNNER_TEMP/cineplanet-source"
+          cp -a "$PROJECT_ROOT/app/src/main/java" "$RUNNER_TEMP/cineplanet-source/"
+          cp "$PROJECT_ROOT/app/build.gradle.kts" "$RUNNER_TEMP/cineplanet-source/"
+          cd "$RUNNER_TEMP"
+          zip -qr cineplanet-android-source.zip cineplanet-source
+
+      - name: Upload extracted Android source snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: cineplanet-android-source
+          path: ${{ runner.temp }}/cineplanet-android-source.zip
+          if-no-files-found: error
+          retention-days: 3
       - name: Backup existing libokpro.so from extracted zip
         run: |
           mkdir -p "$RUNNER_TEMP/okpro-backup/arm64-v8a" "$RUNNER_TEMP/okpro-backup/armeabi-v7a"
