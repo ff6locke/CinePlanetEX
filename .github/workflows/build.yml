@@ -203,6 +203,9 @@ jobs:
       - name: Restore confirmed LibVLC digital passthrough configuration
         run: python3 .github/scripts/patch_dts_engine.py
 
+      - name: Add Media3 LibVLC player adapter
+        run: python3 .github/scripts/patch_libvlc_adapter.py
+
       - name: Export extracted Android source for player-adapter work
         run: |
           mkdir -p "$RUNNER_TEMP/cineplanet-source"
