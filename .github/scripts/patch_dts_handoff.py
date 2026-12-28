@@ -385,5 +385,13 @@ if "private fun showVlcControls(" not in text:
         1
     )
 
+# Print relay implementation for diagnosis of DTS handoff stream truncation.
+relay_source = root / "app/src/main/java/com/cineplanetex/oktv/playback/CinePlanetHeaderRelay.kt"
+if relay_source.exists():
+    print("=== CINEPLANET HEADER RELAY SOURCE BEGIN ===")
+    for line_no, line in enumerate(relay_source.read_text(encoding="utf-8").splitlines(), 1):
+        print(f"RELAY_SOURCE {line_no}: {line}")
+    print("=== CINEPLANET HEADER RELAY SOURCE END ===")
+
 source.write_text(text, encoding="utf-8")
 print("Patched DTS handoff: ExoPlayer stop + wait for STATE_IDLE before LibVLC opens")
