@@ -62,7 +62,7 @@ if open_old not in text:
     raise SystemExit("Could not find LibVLC open/start-position block")
 text = text.replace(open_old, open_new, 1)
 
-method_anchor = '    fun currentTimeMs(): Long = if (released) 0L else mediaPlayer.time.coerceAtLeast(0L)\\n'
+method_anchor = "    fun currentTimeMs(): Long = if (released) 0L else mediaPlayer.time.coerceAtLeast(0L)\\n"
 if method_anchor not in text:
     raise SystemExit("Could not find LibVLC currentTimeMs method")
 if "fun durationMs()" not in text:
