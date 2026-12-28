@@ -181,7 +181,30 @@ if old_stop_head not in text:
 text = text.replace(old_stop_head, new_stop_head, 1)
 
 
-# Locate the buffering auto-refresh timer in the extracted project before changing it.
+# Extend the buffering auto-refresh threshold from 30s to 90s.
+old_timer = "mainHandler.postDelayed(bufferStallRunnable, 30000L)"
+new_timer = "mainHandler.postDelayed(bufferStallRunnable, 90000L)"
+if old_timer not in text:
+    raise SystemExit("Could not find 30-second buffering auto-refresh timer")
+text = text.replace(old_timer, new_timer, 1)
+text = text.replace("AUTOREFRESH buffering over 30s", "AUTOREFRESH buffering over 90s", 1)
+text = text.replace("缓冲超过30秒，自动刷新", "缓冲超过90秒，自动刷新", 1)
+
+# Locate buffering configuration and print nearby lines for safe review.
+import re
+for candidate in root.rglob("*"):
+    if candidate.suffix.lower() not in {".kt", ".java", ".xml", ".properties"}:
+        continue
+    try:
+        lines = candidate.read_text(encoding="utf-8").splitlines()
+    except Exception:
+        continue
+    for index, line in enumerate(lines):
+        if re.search(r"setBufferDurationsMs|bufferForPlayback|targetBufferBytes|LoadControl", line):
+            lo, hi = max(0, index - 3), min(len(lines), index + 8)
+            for n in range(lo, hi):
+                print(f"BUFFER_CONFIG {candidate.relative_to(root)}:{n+1}: {lines[n].strip()[:350]}")
+
 import re
 for candidate in root.rglob("*"):
     if candidate.suffix.lower() not in {".kt", ".java", ".xml", ".properties"}:
