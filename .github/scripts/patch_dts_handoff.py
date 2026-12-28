@@ -385,6 +385,75 @@ if "private fun showVlcControls(" not in text:
         1
     )
 
+# Preserve the local cloud proxy's raw HTTP response framing for LibVLC.
+relay_source = root / "app/src/main/java/com/cineplanetex/oktv/playback/CinePlanetHeaderRelay.kt"
+relay_text = relay_source.read_text(encoding="utf-8")
+if "private fun pipeLoopbackHttp(" not in relay_text:
+    relay_text = relay_text.replace(
+        "import java.net.InetAddress\n",
+        "import java.net.InetAddress\nimport java.net.InetSocketAddress\nimport java.net.URL\nimport java.io.BufferedInputStream\nimport java.io.BufferedOutputStream\n",
+        1
+    )
+    old_request = "                reader.readLine() ?: return\n                var range: String? = null"
+    new_request = "                val requestLine = reader.readLine() ?: return\n                val requestParts = requestLine.split(' ')\n                val requestMethod = requestParts.getOrNull(0)?.uppercase() ?: \"GET\"\n                var range: String? = null"
+    if old_request not in relay_text:
+        raise SystemExit("Could not locate relay request-line parser")
+    relay_text = relay_text.replace(old_request, new_request, 1)
+    old_conn = "                val conn = URL(target).openConnection() as HttpURLConnection"
+    new_conn = """                val targetUrl = URL(target)
+                if (targetUrl.protocol.equals("http", ignoreCase = true) &&
+                    (targetUrl.host == "127.0.0.1" || targetUrl.host.equals("localhost", ignoreCase = true))) {
+                    pipeLoopbackHttp(targetUrl, requestMethod, range, out)
+                    return
+                }
+                val conn = targetUrl.openConnection() as HttpURLConnection"""
+    if old_conn not in relay_text:
+        raise SystemExit("Could not locate relay HttpURLConnection creation")
+    relay_text = relay_text.replace(old_conn, new_conn, 1)
+    helper = r'''    // Tunnel the in-app proxy's HTTP response bytes unchanged.
+    private fun pipeLoopbackHttp(url: URL, method: String, range: String?, clientOut: OutputStream) {
+        val port = if (url.port > 0) url.port else 80
+        val path = (url.rawPath.takeIf { it.isNotBlank() } ?: "/") +
+            (url.rawQuery?.let { "?$it" } ?: "")
+        Socket().use { upstream ->
+            upstream.connect(InetSocketAddress(url.host, port), 15000)
+            upstream.soTimeout = 120000
+            val request = BufferedOutputStream(upstream.getOutputStream())
+            fun header(line: String) {
+                request.write((line + "\r\n").toByteArray(Charsets.ISO_8859_1))
+            }
+            header("$method $path HTTP/1.1")
+            header("Host: \${url.host}:$port")
+            header("Connection: close")
+            header("Accept-Encoding: identity")
+            for ((name, value) in upstreamHeaders) {
+                if (name.isBlank() || value.isBlank()) continue
+                if (name.equals("Host", true) || name.equals("Connection", true) ||
+                    name.equals("Proxy-Connection", true) || name.equals("Content-Length", true) ||
+                    name.equals("Transfer-Encoding", true) || name.equals("Accept-Encoding", true) ||
+                    name.equals("Range", true)) continue
+                header("$name: $value")
+            }
+            if (!range.isNullOrBlank()) header("Range: $range")
+            header("")
+            request.flush()
+            log("loopback raw relay method=$method range=\${range ?: "none"} host=\${url.host}:$port")
+            val copied = BufferedInputStream(upstream.getInputStream()).copyTo(clientOut, 64 * 1024)
+            clientOut.flush()
+            log("loopback raw relay complete bytes=$copied")
+        }
+    }
+
+'''
+    anchor = "    private fun writeStatus(out: OutputStream, code: Int, msg: String) {"
+    if anchor not in relay_text:
+        raise SystemExit("Could not locate relay helper insertion point")
+    relay_text = relay_text.replace(anchor, helper + anchor, 1)
+    relay_source.write_text(relay_text, encoding="utf-8")
+    print("Patched loopback relay to tunnel raw HTTP responses")
+else:
+    print("Loopback raw HTTP relay patch already present")
+
 # Print relay implementation for diagnosis of DTS handoff stream truncation.
 relay_source = root / "app/src/main/java/com/cineplanetex/oktv/playback/CinePlanetHeaderRelay.kt"
 if relay_source.exists():
