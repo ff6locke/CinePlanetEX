@@ -138,7 +138,13 @@ if "private var vlcTimeBarListener" not in text:
     anchor = "    private var vlcStarting = false"
     if anchor not in text:
         raise SystemExit("Could not locate vlcStarting property")
-    text = text.replace(anchor, anchor + '\n    private var vlcTimeBarListener: androidx.media3.ui.TimeBar.OnScrubListener? = null', 1)
+    text = text.replace(
+        anchor,
+        anchor + '\n    private var vlcTimeBarListener: androidx.media3.ui.TimeBar.OnScrubListener? = null'
+        + '\n    private val vlcProgressHandler = android.os.Handler(android.os.Looper.getMainLooper())'
+        + '\n    private var vlcProgressRunnable: Runnable? = null',
+        1
+    )
 
 old_open_controls = '''        playerView.showController()
         playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
@@ -146,6 +152,25 @@ old_open_controls = '''        playerView.showController()
             playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
 '''
 new_open_controls = '''        playerView.showController()
+        playerView.setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_NEVER)
+        vlcProgressRunnable?.let { vlcProgressHandler.removeCallbacks(it) }
+        val vlcClock = object : Runnable {
+            override fun run() {
+                val active = vlcEngine
+                if (active != null) {
+                    val bar = playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_progress) as? androidx.media3.ui.TimeBar
+                    val duration = active.durationMs()
+                    if (duration > 0L) {
+                        bar?.setDuration(duration)
+                        bar?.setPosition(active.currentTimeMs().coerceAtMost(duration))
+                        bar?.setBufferedPosition(active.currentTimeMs().coerceAtMost(duration))
+                    }
+                    vlcProgressHandler.postDelayed(this, 500L)
+                }
+            }
+        }
+        vlcProgressRunnable = vlcClock
+        vlcProgressHandler.post(vlcClock)
         val timeBar = playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_progress) as? androidx.media3.ui.TimeBar
         vlcTimeBarListener?.let { timeBar?.removeListener(it) }
         val vlcScrubber = object : androidx.media3.ui.TimeBar.OnScrubListener {
@@ -169,6 +194,9 @@ old_stop_head = '''        val pos = eng.currentTimeMs()
         eng.release()
 '''
 new_stop_head = '''        val pos = eng.currentTimeMs()
+        vlcProgressRunnable?.let { vlcProgressHandler.removeCallbacks(it) }
+        vlcProgressRunnable = null
+        playerView.setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
         try {
             val timeBar = playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_progress) as? androidx.media3.ui.TimeBar
             vlcTimeBarListener?.let { timeBar?.removeListener(it) }
@@ -217,6 +245,11 @@ for candidate in root.rglob("*"):
         if re.search(r"(?i)(refresh|buffer|timeout|30000|30_000|30\\s*\\*\\s*1000)", line):
             print(f"BUFFER_SCAN {candidate.relative_to(root)}:{number}: {line.strip()[:350]}")
 
+
+# Diagnostic: expose audio-track UI and selection code for the next handoff repair.
+for i, line in enumerate(text.splitlines()):
+    if re.search(r"(?i)(audioTrack|audio_track|TrackSelection|setTrackSelection|exo_audio|showTrack|trackSelector|selectedAudio)", line):
+        print(f"AUDIO_TRACK_SOURCE {i+1}: {line[:500]}")
 
 # Diagnostic: expose the actual LibVLC clock and track-return paths in Actions logs.
 for candidate in root.rglob("CinePlanetLibVlcEngine.kt"):
