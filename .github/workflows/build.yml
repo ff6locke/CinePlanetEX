@@ -209,6 +209,9 @@ jobs:
       - name: Connect LibVLC to existing PlayerView and remove separate VLC controls
         run: python3 .github/scripts/patch_libvlc_ui.py
 
+      - name: Route existing seek, playback and audio-track controls to LibVLC
+        run: python3 .github/scripts/patch_libvlc_controls.py
+
       - name: Export extracted Android source for player-adapter work
         run: |
           mkdir -p "$RUNNER_TEMP/cineplanet-source"
