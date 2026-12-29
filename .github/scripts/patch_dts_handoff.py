@@ -4,6 +4,10 @@ from pathlib import Path
 root = Path(os.environ["PROJECT_ROOT"])
 source = root / "app/src/main/java/com/cineplanetex/oktv/MainActivity.kt"
 text = source.read_text(encoding="utf-8")
+# Keep the VLC surface hidden during the engine/audio handoff. The LibVLC Vout
+# event reveals it only after video output is actually ready.
+text = text.replace("layout.visibility = View.VISIBLE", "layout.visibility = View.INVISIBLE", 1)
+
 
 # Keep the LibVLC video layout hidden until its first actual video output.
 text = text.replace("vlcLayout?.visibility = View.VISIBLE", "vlcLayout?.visibility = View.INVISIBLE", 1)
