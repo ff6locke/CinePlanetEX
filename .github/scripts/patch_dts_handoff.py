@@ -6,9 +6,9 @@ source = root / "app/src/main/java/com/cineplanetex/oktv/MainActivity.kt"
 text = source.read_text(encoding="utf-8")
 # After a user leaves a DTS/DTS-HD track, keep ExoPlayer active and do not immediately
 # hand the same stream back to LibVLC while ExoPlayer is restoring its default track.
-flag = "    private var preferExoAfterLeavingDts = false\\n"
+flag = "    private var preferExoAfterLeavingDts = false\n"
 if "preferExoAfterLeavingDts" not in text:
-    dts_anchor = "    private val DTS_VIA_VLC = true\\n"
+    dts_anchor = "    private val DTS_VIA_VLC = true\n"
     if dts_anchor not in text:
         raise SystemExit("Could not locate DTS_VIA_VLC setting for Exo return preference")
     text = text.replace(dts_anchor, dts_anchor + flag, 1)
