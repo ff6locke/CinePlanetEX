@@ -164,6 +164,8 @@ class CinePlanetLibVlcPlayerAdapter(
         val durationMs = engine.durationMs()
         val playbackState = when {
             engine.hasEnded() -> Player.STATE_ENDED
+            // Once VLC reports active playback, never keep the Exo-style center spinner alive.
+            engine.isPlaying() -> Player.STATE_READY
             engine.isBuffering() || !engine.hasStarted() -> Player.STATE_BUFFERING
             else -> Player.STATE_READY
         }
@@ -180,7 +182,7 @@ class CinePlanetLibVlcPlayerAdapter(
                 Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
             )
             .setPlaybackState(if (prepared) playbackState else Player.STATE_IDLE)
-            .setIsLoading(prepared && engine.isBuffering())
+            .setIsLoading(false)
             .setPlaylist(listOf(item))
             .setCurrentMediaItemIndex(0)
             .setContentPositionMs(engine.currentTimeMs())
