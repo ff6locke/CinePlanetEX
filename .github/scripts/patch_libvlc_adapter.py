@@ -164,10 +164,11 @@ class CinePlanetLibVlcPlayerAdapter(
         val durationMs = engine.durationMs()
         val playbackState = when {
             engine.hasEnded() -> Player.STATE_ENDED
-            // Once VLC reports active playback, never keep the Exo-style center spinner alive.
-            engine.isPlaying() -> Player.STATE_READY
-            engine.isBuffering() || !engine.hasStarted() -> Player.STATE_BUFFERING
-            else -> Player.STATE_READY
+            // VLC can emit transient Buffering events while the video continues rendering.
+            // After the first Playing event, keep the existing player UI READY and suppress
+            // the false-positive center spinner; initial startup still reports BUFFERING.
+            engine.hasStarted() -> Player.STATE_READY
+            else -> Player.STATE_BUFFERING
         }
         val item = MediaItemData.Builder("cineplanet-libvlc-session")
             .setMediaItem(mediaItem)
