@@ -175,8 +175,15 @@ dialog = """    private fun showVlcAudioTrackDialog() {
                         val accepted = engine.selectAudioTrack(selected.first)
                         netLog("VLC_UI selected audio track id=${selected.first} name=${selected.second} accepted=$accepted")
                         if (accepted) {
-                            Toast.makeText(this, "Audio track selected", Toast.LENGTH_SHORT).show()
                             dialog.dismiss()
+                            if (selected.second.contains("DTS", ignoreCase = true)) {
+                                Toast.makeText(this, "DTS passthrough active / DTS 直通播放", Toast.LENGTH_SHORT).show()
+                            } else {
+                                // Leaving DTS/DTS-HD: release LibVLC and resume the default ExoPlayer track.
+                                preferExoAfterLeavingDts = true
+                                Toast.makeText(this, "Switching to ExoPlayer / 切换到 ExoPlayer", Toast.LENGTH_SHORT).show()
+                                mainHandler.post { exoPlayer?.let { stopLibVlcHandoff(it) } }
+                            }
                         } else {
                             Toast.makeText(this, "LibVLC could not switch this audio track", Toast.LENGTH_LONG).show()
                         }
@@ -233,7 +240,9 @@ ui_anchor = """        nativePlayerContainer.addView(centerSpeedText, speedLp)
 
 
         // Center Floating OSD Pill"""
-ui_new = """        speedLp.topMargin = (54 * resources.displayMetrics.density).toInt()
+ui_new = """        // Match the buffering-rate label to the spinner's exact centre position.
+        speedLp.gravity = android.view.Gravity.CENTER
+        speedLp.topMargin = 0
         nativePlayerContainer.addView(centerSpeedText, speedLp)
         vlcBufferingSpinner = android.widget.ProgressBar(this).apply {
             isIndeterminate = true
