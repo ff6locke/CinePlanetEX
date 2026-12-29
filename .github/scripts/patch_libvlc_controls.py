@@ -17,6 +17,7 @@ helpers = """    // All native HUD and remote controls use the active playback e
         val target = if (duration > 0L) positionMs.coerceIn(0L, duration) else positionMs.coerceAtLeast(0L)
         val vlc = vlcEngine
         if (vlc != null) {
+            vlc.noteSeekStarted()
             vlc.seekTo(target)
             netLog("VLC_UI seek target=$target duration=$duration")
         } else {
