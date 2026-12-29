@@ -152,7 +152,7 @@ if play_old not in text:
     raise SystemExit("Could not find LibVLC playback-state methods")
 text = text.replace(play_old, play_new, 1)
 
-method_anchor = "    fun currentTimeMs(): Long = if (released) 0L else mediaPlayer.time.coerceAtLeast(0L)\\n"
+method_anchor = "    fun currentTimeMs(): Long = if (released) 0L else mediaPlayer.time.coerceAtLeast(0L)\n"
 if "fun revealVideoWhenReady()" not in text:
     text = text.replace(method_anchor, method_anchor +
         '    fun revealVideoWhenReady() {\n' +
