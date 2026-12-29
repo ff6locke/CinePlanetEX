@@ -81,8 +81,8 @@ open_new = """        // Keep one permanent event listener so the Media3 adapter
 """
 if open_old in engine:
     engine = engine.replace(open_old, open_new, 1)
-elif "Keep one permanent event listener" not in engine:
-    raise SystemExit("Could not locate LibVLC start-position event listener")
+elif "MediaPlayer.Event.Vout" not in engine or "MediaPlayer.Event.Playing" not in engine:
+    raise SystemExit("Could not locate the LibVLC video-output/start event listener")
 
 method_old = """    fun isPlaying(): Boolean = !released && mediaPlayer.isPlaying
     fun currentTimeMs(): Long = if (released) 0L else mediaPlayer.time.coerceAtLeast(0L)
