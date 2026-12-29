@@ -103,7 +103,7 @@ if "fun audioTrackOptions()" not in text:
         + '            val name = track.name.orEmpty()\n'
         + '            val safeName = if (name.isBlank() || name.contains("raw", ignoreCase = true) || name.startsWith("default_", ignoreCase = true)) "" else name\n'
         + '            val normalLabel = listOf(codecLabel, channelLabel).filter { it.isNotBlank() }.joinToString(" ").ifBlank { safeName.ifBlank { "Audio ${index + 1}" } }\n'
-        + '            val diagnostic = "id=${track.id}, codec=${metadata?.codec ?: "?"}, desc=${metadata?.description ?: "?"}"\n'
+        + '            val diagnostic = "Track ID/音轨编号=${track.id}, Codec/编码格式=${metadata?.codec ?: "?"}, Description/音轨说明=${metadata?.description ?: "?"}"\n'
         + '            val label = "$normalLabel [$diagnostic]"\n'
         + '            Pair(track.id, label)\n'
         + '        } ?: emptyList()\n'
