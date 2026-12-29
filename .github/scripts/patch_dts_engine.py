@@ -44,17 +44,51 @@ text = text.replace(old_options, '''        // Digital output is enabled on Medi
 open_old = '''        if (startPositionMs > 0L) mediaPlayer.setTime(startPositionMs)
         mediaPlayer.play()
 '''
-open_new = '''        // Keep a permanent listener: wait for real video output before revealing the VLC surface.
+open_new = '''        // Mirror the real LibVLC lifecycle into the Media3 adapter.
+        pendingStartPositionMs = startPositionMs.coerceAtLeast(0L)
+        buffering = true
+        started = false
+        ended = false
         mediaPlayer.setEventListener(object : MediaPlayer.EventListener {
             override fun onEvent(event: MediaPlayer.Event) {
                 when (event.type) {
-                    MediaPlayer.Event.Vout -> attachedLayout?.post {
-                        attachedLayout?.visibility = android.view.View.VISIBLE
+                    MediaPlayer.Event.Opening -> {
+                        buffering = true
+                        started = false
+                        ended = false
+                    }
+                    MediaPlayer.Event.Buffering -> {
+                        buffering = event.buffering < 100f
+                        android.util.Log.d("CinePlanetVLC", "VLC_BUFFERING percent=${event.buffering} started=${started}")
+                    }
+                    MediaPlayer.Event.Vout -> {
+                        buffering = false
+                        started = true
+                        attachedLayout?.post {
+                            attachedLayout?.visibility = android.view.View.VISIBLE
+                        }
                     }
                     MediaPlayer.Event.Playing -> {
-                        if (startPositionMs > 0L) {
-                            runCatching { mediaPlayer.setTime(startPositionMs) }
+                        buffering = false
+                        started = true
+                        ended = false
+                        val seek = pendingStartPositionMs
+                        if (seek > 0L) {
+                            pendingStartPositionMs = 0L
+                            runCatching { mediaPlayer.setTime(seek) }
                         }
+                    }
+                    MediaPlayer.Event.Paused -> {
+                        buffering = false
+                        started = true
+                    }
+                    MediaPlayer.Event.EndReached -> {
+                        buffering = false
+                        started = true
+                        ended = true
+                    }
+                    MediaPlayer.Event.Stopped, MediaPlayer.Event.EncounteredError -> {
+                        buffering = false
                     }
                 }
             }
