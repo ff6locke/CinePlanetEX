@@ -13,11 +13,21 @@ if "private var vlcAdapter:" not in s:
     s = s.replace(field, field + "    private var vlcAdapter: com.cineplanetex.oktv.playback.CinePlanetLibVlcPlayerAdapter? = null\n    private var vlcSpinnerViewGuard: Runnable? = null\n", 1)
 
 start = s.find("        // LibVLC owns playback now: hide ExoPlayer's controller and use VLC controls.")
+if start < 0:
+    start = s.find("        // Keep the original ExoPlayer/Media3 GUI, but send its commands to the LibVLC adapter.")
+if start < 0:
+    raise SystemExit("Could not locate either original or adapter DTS UI handoff block")
 end_marker = '        netLog("DTS handoff to libVLC pos=$pos direct=$useDirect")'
 end = s.find(end_marker, start)
-if start < 0 or end < 0:
-    raise SystemExit("Could not locate DTS UI handoff block")
-end += len(end_marker)
+if end >= 0:
+    end += len(end_marker)
+else:
+    clock_marker = "        vlcProgressHandler.post(vlcClock)"
+    clock_end = s.find(clock_marker, start)
+    if clock_end < 0:
+        raise SystemExit("Could not locate end of existing LibVLC PlayerView handoff block")
+    end = clock_end + len(clock_marker)
+
 replacement = """        // LibVLC is the playback engine; expose it through the existing Media3 PlayerView.
         // Do not add a second VLC button/seekbar panel.
         vlcEngine = eng
