@@ -318,5 +318,21 @@ s = s.replace(
     "        if (activeIsPlaying()) {\n            mainHandler.postDelayed(hideHudRunnable, autoHideMs)\n        }"
 )
 
+# Keep the existing HUD auto-hide working after ExoPlayer has handed playback to VLC.
+s = s.replace(
+    """            if (exoPlayer?.isPlaying == true) {
+                topHud.visibility = View.GONE""",
+    """            if (activeIsPlaying() || vlcEngine != null) {
+                topHud.visibility = View.GONE"""
+)
+s = s.replace(
+    """        if (exoPlayer?.isPlaying == true) {
+            mainHandler.postDelayed(hideHudRunnable, autoHideMs)
+        }""",
+    """        if (activeIsPlaying() || vlcEngine != null) {
+            mainHandler.postDelayed(hideHudRunnable, autoHideMs)
+        }"""
+)
+
 main.write_text(s, encoding="utf-8")
 print("Routed native seek/remote/play controls to active engine, disabled VLC center spinner, and added delayed audio-track discovery.")
