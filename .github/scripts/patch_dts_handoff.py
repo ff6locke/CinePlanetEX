@@ -501,5 +501,43 @@ if relay_source.exists():
         print(f"RELAY_SOURCE {line_no}: {line}")
     print("=== CINEPLANET HEADER RELAY SOURCE END ===")
 
+# Always remove any LibVLC-only control layer when returning to ExoPlayer.
+# This is deliberately independent of the optional control-creation block above:
+# some upstream revisions already contain showVlcControls(), which skips that block.
+stop_start = text.find("    private fun stopLibVlcHandoff(p: ExoPlayer) {")
+if stop_start < 0:
+    raise SystemExit("Could not locate stopLibVlcHandoff for unconditional UI cleanup")
+stop_pos = text.find("        val pos = eng.currentTimeMs()", stop_start)
+if stop_pos < 0:
+    raise SystemExit("Could not locate VLC position capture for UI cleanup")
+cleanup = """        hideVlcControls()
+        playerView.useController = true
+"""
+if cleanup.strip() not in text[stop_pos:stop_pos+500]:
+    line_end = text.find("\n", stop_pos)
+    text = text[:line_end+1] + cleanup + text[line_end+1:]
+
+# Also clear the custom VLC controls and restore the normal PlayerView when the
+# activity/player is closed, so they cannot leak into the next non-DTS video.
+release_start = text.find("    private fun releaseLibVlcHandoff() {")
+if release_start >= 0:
+    release_end = text.find("\n    }", release_start)
+    block = text[release_start:release_end if release_end >= 0 else len(text)]
+    if "hideVlcControls()" not in block:
+        marker = "        vlcEngine = null"
+        at = block.find(marker)
+        if at >= 0:
+            absolute = release_start + at
+            text = text[:absolute] + "        hideVlcControls()\n        playerView.useController = true\n" + text[absolute:]
+
+# A new media item starts a fresh handoff decision. Do not carry a previous
+# 'prefer Exo after leaving DTS' latch into the next video.
+transition_anchor = "override fun onMediaItemTransition"
+transition_pos = text.find(transition_anchor)
+if transition_pos >= 0:
+    body_pos = text.find("{", transition_pos)
+    if body_pos >= 0 and "preferExoAfterLeavingDts = false" not in text[body_pos:body_pos+300]:
+        text = text[:body_pos+1] + "\n                    preferExoAfterLeavingDts = false" + text[body_pos+1:]
+
 source.write_text(text, encoding="utf-8")
-print("Patched DTS handoff: ExoPlayer stop + wait for STATE_IDLE before LibVLC opens")
+print("Patched DTS handoff: ExoPlayer stop + wait for STATE_IDLE before LibVLC opens; always clean VLC UI on return/exit")
