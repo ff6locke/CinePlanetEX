@@ -176,7 +176,7 @@ if "private var vlcTimeBarListener" not in text:
         raise SystemExit("Could not locate vlcStarting property")
     text = text.replace(
         anchor,
-        anchor + '\n    private var vlcTimeBarListener: androidx.media3.ui.TimeBar.OnScrubListener? = null'
+        anchor + '\n    private var vlcPlayerAdapter: com.cineplanetex.oktv.playback.CinePlanetLibVlcPlayerAdapter? = null'
         + '\n    private val vlcProgressHandler = android.os.Handler(android.os.Looper.getMainLooper())'
         + '\n    private var vlcProgressRunnable: Runnable? = null',
         1
@@ -187,20 +187,20 @@ old_open_controls = '''        playerView.showController()
         playerView.post {
             playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
 '''
-new_open_controls = '''        // LibVLC owns playback now: hide ExoPlayer's controller and use VLC controls.
+new_open_controls = '''        // Keep the original ExoPlayer/Media3 GUI, but send its commands to the LibVLC adapter.
         vlcEngine = eng
-        playerView.useController = false
-        playerView.hideController()
+        val adapter = com.cineplanetex.oktv.playback.CinePlanetLibVlcPlayerAdapter(eng)
+        vlcPlayerAdapter = adapter
+        playerView.player = adapter
+        playerView.useController = true
         playerView.setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_NEVER)
-        showVlcControls(eng)
+        playerView.showController()
         vlcProgressRunnable?.let { vlcProgressHandler.removeCallbacks(it) }
         val vlcClock = object : Runnable {
             override fun run() {
                 val active = vlcEngine
                 if (active != null) {
                     val bar = playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_progress) as? androidx.media3.ui.TimeBar
-                    // Suppress the stale ExoPlayer spinner while LibVLC owns playback.
-                    playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
                     val duration = active.durationMs()
                     if (duration > 0L) {
                         bar?.setDuration(duration)
@@ -213,20 +213,6 @@ new_open_controls = '''        // LibVLC owns playback now: hide ExoPlayer's con
         }
         vlcProgressRunnable = vlcClock
         vlcProgressHandler.post(vlcClock)
-        val timeBar = playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_progress) as? androidx.media3.ui.TimeBar
-        vlcTimeBarListener?.let { timeBar?.removeListener(it) }
-        val vlcScrubber = object : androidx.media3.ui.TimeBar.OnScrubListener {
-            override fun onScrubStart(timeBar: androidx.media3.ui.TimeBar, position: Long) {}
-            override fun onScrubMove(timeBar: androidx.media3.ui.TimeBar, position: Long) {}
-            override fun onScrubStop(timeBar: androidx.media3.ui.TimeBar, position: Long, canceled: Boolean) {
-                if (!canceled) vlcEngine?.seekTo(position)
-            }
-        }
-        timeBar?.addListener(vlcScrubber)
-        vlcTimeBarListener = vlcScrubber
-        playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
-        playerView.post {
-            playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
 '''
 if old_open_controls not in text:
     raise SystemExit("Could not locate PlayerView controls for VLC seek routing")
@@ -247,12 +233,11 @@ old_stop_head = '''        val pos = eng.currentTimeMs()
 new_stop_head = '''        val pos = eng.currentTimeMs()
         vlcProgressRunnable?.let { vlcProgressHandler.removeCallbacks(it) }
         vlcProgressRunnable = null
+        // Reattach the real ExoPlayer before preparing its resumed non-DTS session.
+        vlcPlayerAdapter = null
+        playerView.player = p
+        playerView.useController = true
         playerView.setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-        try {
-            val timeBar = playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_progress) as? androidx.media3.ui.TimeBar
-            vlcTimeBarListener?.let { timeBar?.removeListener(it) }
-            vlcTimeBarListener = null
-        } catch (_: Throwable) {}
         eng.release()
 '''
 if old_stop_head not in text:
