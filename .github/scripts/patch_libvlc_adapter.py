@@ -57,6 +57,8 @@ open_new = """        // Keep one permanent event listener so the Media3 adapter
                     MediaPlayer.Event.Playing -> {
                         buffering = false
                         started = true
+                        playbackRequested = true
+                        ended = false
                         val seek = pendingStartPositionMs
                         if (seek > 0L) {
                             pendingStartPositionMs = 0L
@@ -66,10 +68,12 @@ open_new = """        // Keep one permanent event listener so the Media3 adapter
                     MediaPlayer.Event.Paused -> {
                         buffering = false
                         started = true
+                        playbackRequested = false
                     }
                     MediaPlayer.Event.EndReached -> {
                         buffering = false
                         started = true
+                        playbackRequested = false
                         ended = true
                     }
                     MediaPlayer.Event.Stopped, MediaPlayer.Event.EncounteredError -> {
@@ -220,7 +224,13 @@ class CinePlanetLibVlcPlayerAdapter(
         seekCommand: Int
     ): ListenableFuture<*> {
         if (mediaItemIndex == 0) {
-            engine.seekTo(if (positionMs == C.TIME_UNSET) 0L else positionMs)
+            val target = if (positionMs == C.TIME_UNSET) 0L else positionMs.coerceAtLeast(0L)
+            // PlayerView's rewind and fast-forward buttons both arrive here. Mark the
+            // seek transition before issuing setTime so the adapter refreshes at target.
+            engine.noteSeekStarted(target)
+            engine.seekTo(target)
+            handler.post { invalidateState() }
+            android.util.Log.i("CinePlanetVLC", "VLC_ADAPTER seek command=$seekCommand target=$target")
         }
         return Futures.immediateVoidFuture()
     }
