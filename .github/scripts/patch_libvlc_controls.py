@@ -697,5 +697,69 @@ upsert = """    private fun updateWatchHistoryAudioTrack(trackLabel: String) {
 """
 s=s[:start]+upsert+s[end:]
 
+
+# Use the ExoPlayer-selected DTS metadata as a fallback identity for the LibVLC
+# session. LibVLC track IDs can be transient/unavailable immediately after Playing.
+if "private var activeDtsHistoryLabel" not in s:
+    anchor = "    private var preferExoAfterLeavingDts = false\n"
+    if anchor not in s: raise SystemExit("Could not find DTS history fallback field anchor")
+    s = s.replace(anchor, anchor + "    private var activeDtsHistoryLabel = \"\"\n", 1)
+dts_save = """                if (historyDtsLabel.isNotBlank()) {
+                    updateWatchHistoryAudioTrack(historyDtsLabel)
+"""
+dts_save_new = """                if (historyDtsLabel.isNotBlank()) {
+                    activeDtsHistoryLabel = historyDtsLabel
+                    updateWatchHistoryAudioTrack(historyDtsLabel)
+"""
+if dts_save in s:
+    s = s.replace(dts_save, dts_save_new, 1)
+elif "activeDtsHistoryLabel = historyDtsLabel" not in s:
+    raise SystemExit("Could not add active DTS history label at handoff")
+
+# Supply the selected Exo DTS label to the new LibVLC engine before its track
+# discovery begins. This is the reliable fallback when LibVLC reports track id -1.
+vlc_assign_anchor = """        vlcEngine = eng
+        eng.onAudioTrackChanged = { label ->
+"""
+vlc_assign_new = """        vlcEngine = eng
+        eng.fallbackAudioTrackLabel = activeDtsHistoryLabel
+        eng.onAudioTrackChanged = { label ->
+"""
+if vlc_assign_anchor in s:
+    s = s.replace(vlc_assign_anchor, vlc_assign_new, 1)
+elif "eng.fallbackAudioTrackLabel = activeDtsHistoryLabel" not in s:
+    raise SystemExit("Could not connect DTS fallback label to LibVLC engine")
+
+engine = root / "app/src/main/java/com/cineplanetex/oktv/playback/CinePlanetLibVlcEngine.kt"
+e = engine.read_text(encoding="utf-8")
+if "var fallbackAudioTrackLabel:" not in e:
+    field_anchor = "    @Volatile var onAudioTrackChanged: ((String) -> Unit)? = null\n"
+    if field_anchor not in e: raise SystemExit("Could not find LibVLC audio callback field")
+    e = e.replace(field_anchor, field_anchor + "    @Volatile var fallbackAudioTrackLabel: String = \"\"\n", 1)
+old_label = """        return audioTrackOptions().firstOrNull { it.first == id }?.second.orEmpty()
+"""
+new_label = """        val actual = audioTrackOptions().firstOrNull { it.first == id }?.second.orEmpty()
+        return if (actual.contains("DTS", ignoreCase = true)) actual
+            else fallbackAudioTrackLabel.ifBlank { actual }
+"""
+if old_label in e:
+    e = e.replace(old_label, new_label, 1)
+elif "fallbackAudioTrackLabel.ifBlank { actual }" not in e:
+    raise SystemExit("Could not add fallback to LibVLC current track label")
+engine.write_text(e, encoding="utf-8")
+
+# Persist synchronously and verify the value read back, so a later history refresh
+# cannot race an asynchronous preference write.
+s = s.replace(
+    'prefs.edit().putString("items", rebuilt.toString()).apply()',
+    'prefs.edit().putString("items", rebuilt.toString()).commit()',
+    1
+)
+s = s.replace(
+    'prefs.edit().putString("items", arr.toString()).apply()',
+    'prefs.edit().putString("items", arr.toString()).commit()',
+    1
+)
+
 main.write_text(s, encoding="utf-8")
 print("Routed native seek/remote/play controls to active engine, disabled VLC center spinner, and added delayed audio-track discovery.")
