@@ -253,8 +253,39 @@ if "vlcBufferingSpinner = android.widget.ProgressBar(this)" not in s:
     if ui_anchor not in s: raise SystemExit("Could not find center speed UI insertion point")
     s = s.replace(ui_anchor, ui_new, 1)
 
-handoff_anchor = """        netLog("DTS handoff to LibVLC through existing Media3 PlayerView pos=$pos direct=$useDirect")
-        Toast.makeText(this, "DTS 使用 VLC 播放", Toast.LENGTH_SHORT).show()"""
+handoff_anchor = """        netLog("DTS handoff to LibVLC through existing Media3 PlayerView pos=$pos direct=$useDirect")"""
+handoff_new = """        netLog("DTS handoff to LibVLC through existing Media3 PlayerView pos=$pos direct=$useDirect")
+        // Reveal the video surface only after the existing PlayerView/controls own the adapter.
+        eng.revealVideoWhenReady()
+        vlcBufferingHudRunnable?.let { mainHandler.removeCallbacks(it) }
+        val bufferingHud = object : Runnable {
+            override fun run() {
+                val active = vlcEngine
+                if (active == null) {
+                    vlcBufferingSpinner?.visibility = View.GONE
+                    centerSpeedText?.visibility = View.GONE
+                    speedHandler.removeCallbacks(speedRunnable)
+                    vlcBufferingHudRunnable = null
+                    return
+                }
+                val buffering = active.isBuffering()
+                vlcBufferingSpinner?.visibility = if (buffering) View.VISIBLE else View.GONE
+                centerSpeedText?.visibility = if (buffering) View.VISIBLE else View.GONE
+                if (buffering) {
+                    if (!speedHandler.hasCallbacks(speedRunnable)) {
+                        lastRxBytes = android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid())
+                        lastProxyUpstreamBytes = proxyUpstreamBytes.get()
+                        lastRxTime = System.currentTimeMillis()
+                        speedHandler.postDelayed(speedRunnable, 1000L)
+                    }
+                } else {
+                    speedHandler.removeCallbacks(speedRunnable)
+                }
+                mainHandler.postDelayed(this, 250L)
+            }
+        }
+        vlcBufferingHudRunnable = bufferingHud
+        mainHandler.post(bufferingHud)"""
 handoff_new = """        netLog("DTS handoff to LibVLC through existing Media3 PlayerView pos=$pos direct=$useDirect")
         // Reveal the video surface only after the existing PlayerView/controls own the adapter.
         eng.revealVideoWhenReady()
