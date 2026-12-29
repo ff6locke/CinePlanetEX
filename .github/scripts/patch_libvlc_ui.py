@@ -47,8 +47,32 @@ replacement = """        // LibVLC is the playback engine; expose it through the
         showPlayerHudTemporarily(3500L, showEpisodes = false)"""
 s = s[:start] + replacement + s[end:]
 
+# Restore ExoPlayer as the PlayerView's actual player before releasing LibVLC.
+# This must be applied here (after the handoff block rewrite), otherwise the earlier
+# DTS patch's cleanup can be overwritten and PlayerView remains bound to the VLC adapter.
+stop_start = s.find("    private fun stopLibVlcHandoff(p: ExoPlayer) {")
+stop_end = s.find("\\n    }", stop_start)
+if stop_start < 0 or stop_end < 0:
+    raise SystemExit("Could not locate final stopLibVlcHandoff method for PlayerView restoration")
+stop_block = s[stop_start:stop_end]
+restore = """        vlcSpinnerViewGuard?.let { mainHandler.removeCallbacks(it) }
+        vlcSpinnerViewGuard = null
+        hideVlcControls()
+        playerView.player = p
+        vlcAdapter = null
+        playerView.useController = true
+        playerView.setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+"""
+if "playerView.player = p" not in stop_block:
+    pos = stop_block.find("        val pos = eng.currentTimeMs()")
+    if pos < 0:
+        raise SystemExit("Could not locate VLC position capture in stopLibVlcHandoff")
+    line_end = stop_block.find("\\n", pos)
+    stop_block = stop_block[:line_end+1] + restore + stop_block[line_end+1:]
+    s = s[:stop_start] + stop_block + s[stop_end:]
+
 # On return from VLC, restore the original ExoPlayer to PlayerView before releasing the adapter.
-s = s.replace("        hideVlcControls()\n        playerView.useController = true\n", "        hideVlcControls()\n        playerView.player = p\n        vlcAdapter = null\n        playerView.useController = true\n", 1)
+s = s.replace("        hideVlcControls()\\n        playerView.useController = true\\n", "        hideVlcControls()\\n        playerView.player = p\\n        vlcAdapter = null\\n        playerView.useController = true\\n", 1)
 # Release path (activity teardown) restores the current ExoPlayer reference when available.
 needle = "        vlcEngine = null\n        vlcLayout?.visibility = View.GONE\n"
 if needle in s:
