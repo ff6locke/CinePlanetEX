@@ -491,6 +491,26 @@ if selection_anchor in s:
 elif "updateWatchHistoryAudioTrack(selected.second)" not in s:
     raise SystemExit("Could not find LibVLC audio selection callback")
 
+# ExoPlayer's audio-track picker is the path that initially selects DTS.
+# Persist the selected Exo track here before onTracksChanged hands playback to LibVLC.
+exo_anchor = """                labels.add(if (supported) desc else "$desc (不支持)")
+                actions.add {
+                    player.trackSelectionParameters = player.trackSelectionParameters
+"""
+exo_new = """                labels.add(if (supported) desc else "$desc (不支持)")
+                actions.add {
+                    if (trackType == C.TRACK_TYPE_AUDIO) {
+                        val historyAudioLabel = desc.removeSuffix(selectedMark).trim()
+                        updateWatchHistoryAudioTrack(historyAudioLabel)
+                        netLog("HISTORY Exo audio track selected key=$currentVideoKey track=$historyAudioLabel")
+                    }
+                    player.trackSelectionParameters = player.trackSelectionParameters
+"""
+if exo_anchor in s:
+    s = s.replace(exo_anchor, exo_new, 1)
+elif "HISTORY Exo audio track selected key=" not in s:
+    raise SystemExit("Could not locate ExoPlayer audio selection callback for history persistence")
+
 # Add the stored audio label to the History cards in the WebView UI.
 assets = root / "app/src/main/assets/index.html"
 if assets.exists():
