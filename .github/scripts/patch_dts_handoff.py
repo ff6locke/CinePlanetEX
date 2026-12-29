@@ -5,6 +5,10 @@ root = Path(os.environ["PROJECT_ROOT"])
 source = root / "app/src/main/java/com/cineplanetex/oktv/MainActivity.kt"
 text = source.read_text(encoding="utf-8")
 
+# Keep the LibVLC video layout hidden until its first actual video output.
+text = text.replace("vlcLayout?.visibility = View.VISIBLE", "vlcLayout?.visibility = View.INVISIBLE", 1)
+
+
 start = text.find("    private fun startLibVlcHandoff(p: ExoPlayer) {")
 end = text.find("    private fun openLibVlcAt(pos: Long, haveDirect: Boolean) {", start)
 if start < 0 or end < 0:
