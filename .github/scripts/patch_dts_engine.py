@@ -8,6 +8,7 @@ text = source.read_text(encoding="utf-8")
 old = '''    private val mediaPlayer = MediaPlayer(libVlc)
     private var attachedLayout: VLCVideoLayout? = null
     private var released = false
+    @Volatile private var allowVideoSurface = false
 '''
 new = '''    private val mediaPlayer = MediaPlayer(libVlc)
     private var attachedLayout: VLCVideoLayout? = null
@@ -70,8 +71,10 @@ open_new = '''        // Mirror the real LibVLC lifecycle into the Media3 adapte
                         buffering = false
                         started = true
                         ended = false
-                        attachedLayout?.post {
-                            attachedLayout?.visibility = android.view.View.VISIBLE
+                        if (allowVideoSurface) {
+                            attachedLayout?.post {
+                                if (allowVideoSurface && started) attachedLayout?.visibility = android.view.View.VISIBLE
+                            }
                         }
                         val seek = pendingStartPositionMs
                         if (seek > 0L) {
@@ -101,6 +104,12 @@ if open_old not in text:
 text = text.replace(open_old, open_new, 1)
 
 method_anchor = "    fun currentTimeMs(): Long = if (released) 0L else mediaPlayer.time.coerceAtLeast(0L)\n"
+if "fun revealVideoWhenReady()" not in text:
+    text = text.replace(method_anchor, method_anchor +
+        '    fun revealVideoWhenReady() {\n' +
+        '        allowVideoSurface = true\n' +
+        '        if (started && !released) attachedLayout?.post { if (allowVideoSurface && started && !released) attachedLayout?.visibility = android.view.View.VISIBLE }\n' +
+        '    }\n', 1)
 if method_anchor not in text:
     raise SystemExit("Could not find LibVLC currentTimeMs method")
 
