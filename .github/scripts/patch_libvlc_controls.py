@@ -306,5 +306,17 @@ if "vlcBufferingHudRunnable = null" not in s:
     s = s.replace(stop_anchor, stop_new, 1)
 
 
+# The custom HUD auto-hide must follow the active VLC adapter as ExoPlayer is paused
+# during DTS handoff. Otherwise the overlay stays until a key/back event.
+s = s.replace(
+    "        if (exoPlayer?.isPlaying == true):\n            mainHandler.postDelayed(hideHudRunnable, autoHideMs)",
+    "        if (activeIsPlaying()):\n            mainHandler.postDelayed(hideHudRunnable, autoHideMs)"
+)
+# Kotlin source uses braces, not Python condition syntax.
+s = s.replace(
+    "        if (exoPlayer?.isPlaying == true) {\n            mainHandler.postDelayed(hideHudRunnable, autoHideMs)\n        }",
+    "        if (activeIsPlaying()) {\n            mainHandler.postDelayed(hideHudRunnable, autoHideMs)\n        }"
+)
+
 main.write_text(s, encoding="utf-8")
 print("Routed native seek/remote/play controls to active engine, disabled VLC center spinner, and added delayed audio-track discovery.")
