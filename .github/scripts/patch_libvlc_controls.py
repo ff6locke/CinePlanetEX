@@ -146,25 +146,13 @@ if start < 0 or end < 0: raise SystemExit("VLC audio dialog function not found")
 dialog = """    private fun showVlcAudioTrackDialog() {
         val engine = vlcEngine ?: return
         val deadline = android.os.SystemClock.uptimeMillis() + 6000L
-        fun friendlyName(raw: String, index: Int): String {
-            val value = raw.trim()
-            val lower = value.lowercase()
-            val codec = if (lower.contains("dts")) "DTS" else ""
-            val channels = when {
-                Regex("(?i)(51|5[.]1)").containsMatchIn(value) -> "5.1"
-                Regex("(?i)(71|7[.]1)").containsMatchIn(value) -> "7.1"
-                else -> ""
-            }
-            val details = listOf(codec, channels).filter { it.isNotBlank() }.joinToString(" ")
-            return if (details.isNotBlank()) "Audio ${index + 1} · $details  ($value)" else "Audio ${index + 1}  ($value)"
-        }
         fun loadTracks() {
             if (vlcEngine !== engine) return
             val tracks = engine.audioTrackOptions()
             if (tracks.isNotEmpty()) {
                 val currentId = engine.currentAudioTrackId()
                 val currentIndex = tracks.indexOfFirst { it.first == currentId }
-                val labels = tracks.mapIndexed { index, track -> friendlyName(track.second, index) }
+                val labels = tracks.map { it.second }
                 netLog("VLC_UI audio tracks count=${tracks.size} current=$currentId ids=${tracks.joinToString { "${it.first}:${it.second}" }}")
                 android.app.AlertDialog.Builder(this)
                     .setTitle("Audio track")
