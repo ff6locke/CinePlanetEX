@@ -8,11 +8,11 @@ text = source.read_text(encoding="utf-8")
 old = '''    private val mediaPlayer = MediaPlayer(libVlc)
     private var attachedLayout: VLCVideoLayout? = null
     private var released = false
-    @Volatile private var allowVideoSurface = false
 '''
 new = '''    private val mediaPlayer = MediaPlayer(libVlc)
     private var attachedLayout: VLCVideoLayout? = null
     private var released = false
+    @Volatile private var allowVideoSurface = false
 
     init {
         // Match the confirmed DTS-passthrough configuration from working build #634.
