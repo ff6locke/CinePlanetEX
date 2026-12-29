@@ -17,6 +17,7 @@ new = '''    private val mediaPlayer = MediaPlayer(libVlc)
     @Volatile private var playbackRequested = false
     @Volatile private var lastProgressPositionMs = 0L
     @Volatile private var lastProgressAtMs = 0L
+    @Volatile private var seekGraceUntilMs = 0L
 
     init {
         // Match the confirmed DTS-passthrough configuration from working build #634.
@@ -66,8 +67,12 @@ open_new = '''        // Mirror the real LibVLC lifecycle into the Media3 adapte
                         ended = false
                     }
                     MediaPlayer.Event.Buffering -> {
-                        buffering = event.buffering < 100f
-                        android.util.Log.d("CinePlanetVLC", "VLC_BUFFERING percent=${event.buffering} started=${started}")
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        // LibVLC can emit a short buffering callback as part of a seek.
+                        // Ignore that seek transition; the clock-stall fallback below still
+                        // detects a genuine wait if the stream does not resume.
+                        buffering = event.buffering < 100f && now >= seekGraceUntilMs
+                        android.util.Log.d("CinePlanetVLC", "VLC_BUFFERING percent=${event.buffering} started=${started} seekGrace=${now < seekGraceUntilMs} visible=$buffering")
                     }
                     MediaPlayer.Event.Vout -> {
                         // Video output is allocated before the first frame is ready.
@@ -130,6 +135,15 @@ play_new = '''    fun play() {
         }
     }
     fun isPlaying(): Boolean = !released && mediaPlayer.isPlaying
+    fun noteSeekStarted() {
+        if (released || !playbackRequested) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        buffering = false
+        lastProgressPositionMs = mediaPlayer.time.coerceAtLeast(0L)
+        lastProgressAtMs = now
+        seekGraceUntilMs = now + 2500L
+        android.util.Log.d("CinePlanetVLC", "VLC_SEEK grace_until=$seekGraceUntilMs")
+    }
     fun isBuffering(): Boolean {
         if (released || ended || !playbackRequested) return false
         if (!started) return buffering
@@ -141,6 +155,8 @@ play_new = '''    fun play() {
             buffering = false
             return false
         }
+        // Do not interpret the expected decoder/clock pause immediately after seeking as buffering.
+        if (now < seekGraceUntilMs) return false
         return buffering || now - lastProgressAtMs >= 1500L
     }
 '''
