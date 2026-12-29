@@ -531,5 +531,54 @@ if assets.exists():
 else:
     raise SystemExit("Could not find app assets/index.html for history display update")
 
+
+# Also persist the currently active DTS track when it becomes selected automatically.
+# This covers streams whose default audio track is DTS and therefore never invoke
+# the ExoPlayer track-picker callback.
+handoff_anchor = """    private fun handoffForDts(p: ExoPlayer) {
+        try {
+"""
+handoff_new = """    private fun handoffForDts(p: ExoPlayer) {
+        try {
+            if (isDtsSelected(p)) {
+                var historyDtsLabel = ""
+                for (group in p.currentTracks.groups) {
+                    if (group.type != C.TRACK_TYPE_AUDIO) continue
+                    for (i in 0 until group.length) {
+                        if (!group.isTrackSelected(i)) continue
+                        val fmt = group.getTrackFormat(i)
+                        val mime = fmt.sampleMimeType ?: ""
+                        if (!mime.startsWith("audio/vnd.dts")) continue
+                        val codec = if (mime == "audio/vnd.dts.hd") "DTS-HD" else "DTS"
+                        val layout = when (fmt.channelCount) {
+                            1 -> "单声道"
+                            2 -> "立体声"
+                            6 -> "5.1"
+                            8 -> "7.1"
+                            else -> if (fmt.channelCount > 0) fmt.channelCount.toString() + "ch" else ""
+                        }
+                        val language = when ((fmt.language ?: "").lowercase()) {
+                            "zh", "zho", "chi" -> "中文"
+                            "en", "eng" -> "英语"
+                            "ja", "jpn" -> "日语"
+                            "ko", "kor" -> "韩语"
+                            else -> ""
+                        }
+                        historyDtsLabel = listOf(language, codec, layout)
+                            .filter { it.isNotBlank() }.joinToString(" · ")
+                        break
+                    }
+                    if (historyDtsLabel.isNotBlank()) break
+                }
+                if (historyDtsLabel.isNotBlank()) {
+                    updateWatchHistoryAudioTrack(historyDtsLabel)
+                    netLog("HISTORY active DTS track saved: " + historyDtsLabel + " key=" + currentVideoKey)
+                }
+            }
+"""
+if "HISTORY active DTS track saved:" not in s:
+    if handoff_anchor not in s: raise SystemExit("Could not locate DTS handoff for automatic history persistence")
+    s = s.replace(handoff_anchor, handoff_new, 1)
+
 main.write_text(s, encoding="utf-8")
 print("Routed native seek/remote/play controls to active engine, disabled VLC center spinner, and added delayed audio-track discovery.")
