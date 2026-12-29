@@ -49,7 +49,7 @@ open_new = '''        // Keep a permanent listener: wait for real video output b
             override fun onEvent(event: MediaPlayer.Event) {
                 when (event.type) {
                     MediaPlayer.Event.Vout -> attachedLayout?.post {
-                        it.visibility = android.view.View.VISIBLE
+                        attachedLayout?.visibility = android.view.View.VISIBLE
                     }
                     MediaPlayer.Event.Playing -> {
                         if (startPositionMs > 0L) {
