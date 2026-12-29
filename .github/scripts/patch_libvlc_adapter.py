@@ -85,7 +85,7 @@ if open_old in engine:
 elif "MediaPlayer.Event.Vout" not in engine or "MediaPlayer.Event.Playing" not in engine:
     raise SystemExit("Could not locate the LibVLC video-output/start event listener")
 
-method_pattern = r"    fun isPlaying\\(\\): Boolean = !released && [^\\n]+\\n"
+method_pattern = r"    fun isPlaying\(\): Boolean = !released && [^\n]+\n"
 method_match = re.search(method_pattern, engine)
 if method_match:
     method_new = method_match.group(0) + """    fun hasStarted(): Boolean = !released && started
