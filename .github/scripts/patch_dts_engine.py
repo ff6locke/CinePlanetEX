@@ -119,22 +119,29 @@ if open_old not in text:
     raise SystemExit("Could not find LibVLC open/start-position block")
 text = text.replace(open_old, open_new, 1)
 
-# Track user playback intent and detect a stalled VLC clock when Buffering events stop arriving.
+# Keep the command state authoritative: LibVLC's isPlaying() can briefly report false
+# during startup/buffering, which caused the pause command to issue play() again.
+# Show the buffering HUD only for LibVLC's explicit Buffering event; clock stalls alone
+# are not proof of buffering (the video can continue rendering while the clock is static).
 play_new = '''    fun play() {
-        if (!released) {
+        if (!released && !playbackRequested) {
             playbackRequested = true
+            buffering = false
             lastProgressPositionMs = mediaPlayer.time.coerceAtLeast(0L)
             lastProgressAtMs = android.os.SystemClock.elapsedRealtime()
+            android.util.Log.i("CinePlanetVLC", "VLC_COMMAND play")
             mediaPlayer.play()
         }
     }
     fun pause() {
-        if (!released) {
+        if (!released && playbackRequested) {
             playbackRequested = false
+            buffering = false
+            android.util.Log.i("CinePlanetVLC", "VLC_COMMAND pause")
             mediaPlayer.pause()
         }
     }
-    fun isPlaying(): Boolean = !released && mediaPlayer.isPlaying
+    fun isPlaying(): Boolean = !released && playbackRequested
     fun noteSeekStarted(targetPositionMs: Long) {
         if (released || !playbackRequested) return
         val now = android.os.SystemClock.elapsedRealtime()
@@ -148,18 +155,7 @@ play_new = '''    fun play() {
     }
     fun isBuffering(): Boolean {
         if (released || ended || !playbackRequested) return false
-        if (!started) return buffering
-        val now = android.os.SystemClock.elapsedRealtime()
-        val position = mediaPlayer.time.coerceAtLeast(0L)
-        if (position > lastProgressPositionMs) {
-            lastProgressPositionMs = position
-            lastProgressAtMs = now
-            buffering = false
-            return false
-        }
-        // Do not interpret the expected decoder/clock pause immediately after seeking as buffering.
-        if (now < seekGraceUntilMs) return false
-        return buffering || now - lastProgressAtMs >= 1500L
+        return buffering
     }
 '''
 pattern = r'    fun play\(\).*?    fun isPlaying\(\): Boolean = !released && mediaPlayer\.isPlaying\n'
