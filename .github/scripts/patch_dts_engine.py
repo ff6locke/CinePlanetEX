@@ -135,14 +135,16 @@ play_new = '''    fun play() {
         }
     }
     fun isPlaying(): Boolean = !released && mediaPlayer.isPlaying
-    fun noteSeekStarted() {
+    fun noteSeekStarted(targetPositionMs: Long) {
         if (released || !playbackRequested) return
         val now = android.os.SystemClock.elapsedRealtime()
         buffering = false
-        lastProgressPositionMs = mediaPlayer.time.coerceAtLeast(0L)
+        // Use the requested seek destination, not the old playback clock. This matters
+        // when dragging backwards: the clock may remain above the new position for a while.
+        lastProgressPositionMs = targetPositionMs.coerceAtLeast(0L)
         lastProgressAtMs = now
         seekGraceUntilMs = now + 2500L
-        android.util.Log.d("CinePlanetVLC", "VLC_SEEK grace_until=$seekGraceUntilMs")
+        android.util.Log.d("CinePlanetVLC", "VLC_SEEK target=$lastProgressPositionMs grace_until=$seekGraceUntilMs")
     }
     fun isBuffering(): Boolean {
         if (released || ended || !playbackRequested) return false
