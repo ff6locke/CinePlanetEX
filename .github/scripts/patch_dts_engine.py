@@ -115,7 +115,7 @@ if "fun audioTrackOptions()" not in text:
         + '            val name = track.name.orEmpty()\n'
         + '            val safeName = if (name.isBlank() || name.contains("raw", ignoreCase = true) || name.startsWith("default_", ignoreCase = true)) "" else name\n'
         + '            val normalLabel = listOf(codecLabel, channelLabel).filter { it.isNotBlank() }.joinToString(" ").ifBlank { safeName.ifBlank { "Audio ${index + 1}" } }\n'
-        + '            val label = normalLabel\\n'
+        + '            val label = normalLabel\n'
         + '            Pair(track.id, label)\n'
         + '        } ?: emptyList()\n'
         + '    }.getOrDefault(emptyList())\n'
