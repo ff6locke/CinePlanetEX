@@ -139,6 +139,20 @@ s = s.replace(old,new,1)
 # Never let Media3's own center spinner obscure the video while VLC reports transient buffering.
 s = s.replace("playerView.setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING)", "playerView.setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_NEVER)",1)
 
+# Remove the Media3 buffering indicator while LibVLC owns the video output.
+# Hiding alone is not enough because PlayerView can update its visibility again.
+spinner_anchor = "playerView.player = adapter"
+if spinner_anchor in s and "removeView(exoBufferingView)" not in s:
+    s = s.replace(
+        spinner_anchor,
+        spinner_anchor + """
+        playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_buffering)?.let { exoBufferingView ->
+            (exoBufferingView.parent as? android.view.ViewGroup)?.removeView(exoBufferingView)
+        }
+""",
+        1
+    )
+
 # Poll VLC audio tracks briefly; LibVLC may expose them only after the stream starts.
 start = s.find("    private fun showVlcAudioTrackDialog() {")
 end = s.find("\n    private fun showTrackSelectorDialog", start)
