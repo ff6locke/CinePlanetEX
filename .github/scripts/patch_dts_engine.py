@@ -114,11 +114,6 @@ if open_old not in text:
 text = text.replace(open_old, open_new, 1)
 
 # Track user playback intent and detect a stalled VLC clock when Buffering events stop arriving.
-play_old = '''    fun play() { if (!released) mediaPlayer.play() }
-    fun pause() { if (!released) mediaPlayer.pause() }
-    fun isPlaying(): Boolean = !released && mediaPlayer.isPlaying
-    fun isBuffering(): Boolean = !released && buffering
-'''
 play_new = '''    fun play() {
         if (!released) {
             playbackRequested = true
@@ -148,9 +143,11 @@ play_new = '''    fun play() {
         return buffering || now - lastProgressAtMs >= 1500L
     }
 '''
-if play_old not in text:
-    raise SystemExit("Could not find LibVLC playback-state methods")
-text = text.replace(play_old, play_new, 1)
+pattern = r'    fun play\(\).*?    fun isBuffering\(\): Boolean = !released && buffering\n'
+text, replacements = re.subn(pattern, play_new, text, count=1, flags=re.S)
+if replacements != 1:
+    raise SystemExit("Could not locate LibVLC play/pause/buffering methods by structure")
+text = text.replace("import os\n", "import os\nimport re\n", 1)
 
 method_anchor = "    fun currentTimeMs(): Long = if (released) 0L else mediaPlayer.time.coerceAtLeast(0L)\n"
 if "fun revealVideoWhenReady()" not in text:
