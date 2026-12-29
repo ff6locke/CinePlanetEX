@@ -84,13 +84,13 @@ if open_old in engine:
 elif "MediaPlayer.Event.Vout" not in engine or "MediaPlayer.Event.Playing" not in engine:
     raise SystemExit("Could not locate the LibVLC video-output/start event listener")
 
-method_old = """    fun isPlaying(): Boolean = !released && mediaPlayer.isPlaying
-"""
-method_new = method_old + """    fun hasStarted(): Boolean = !released && started
+method_pattern = r"    fun isPlaying\\(\\): Boolean = !released && [^\\n]+\\n"
+method_match = re.search(method_pattern, engine)
+if method_match:
+    method_new = method_match.group(0) + """    fun hasStarted(): Boolean = !released && started
     fun hasEnded(): Boolean = !released && ended
 """
-if method_old in engine:
-    engine = engine.replace(method_old, method_new, 1)
+    engine = engine[:method_match.start()] + method_new + engine[method_match.end():]
 elif "fun hasStarted()" not in engine or "fun hasEnded()" not in engine:
     raise SystemExit("Could not locate LibVLC isPlaying method for state getters")
 
