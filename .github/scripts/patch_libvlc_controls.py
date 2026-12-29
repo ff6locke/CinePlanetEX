@@ -195,5 +195,17 @@ dialog = """    private fun showVlcAudioTrackDialog() {
 """
 s = s[:start] + dialog + s[end:]
 
+buffering_badge_old = """                            centerSpeedText?.visibility = View.VISIBLE
+                            speedHandler.removeCallbacks(speedRunnable)
+"""
+buffering_badge_new = """                            // Do not show the network-rate badge in the centre during LibVLC playback.
+                            centerSpeedText?.visibility = if (vlcEngine != null) View.GONE else View.VISIBLE
+                            speedHandler.removeCallbacks(speedRunnable)
+"""
+if buffering_badge_old in s:
+    s = s.replace(buffering_badge_old, buffering_badge_new, 1)
+else:
+    raise SystemExit("Centre network-speed badge patch anchor not found")
+
 main.write_text(s, encoding="utf-8")
 print("Routed native seek/remote/play controls to active engine, disabled VLC center spinner, and added delayed audio-track discovery.")
