@@ -62,16 +62,17 @@ open_new = '''        // Mirror the real LibVLC lifecycle into the Media3 adapte
                         android.util.Log.d("CinePlanetVLC", "VLC_BUFFERING percent=${event.buffering} started=${started}")
                     }
                     MediaPlayer.Event.Vout -> {
-                        buffering = false
-                        started = true
-                        attachedLayout?.post {
-                            attachedLayout?.visibility = android.view.View.VISIBLE
-                        }
+                        // Video output is allocated before the first frame is ready.
+                        // Keep the VLC layer hidden until Playing to avoid a handoff flash.
+                        buffering = true
                     }
                     MediaPlayer.Event.Playing -> {
                         buffering = false
                         started = true
                         ended = false
+                        attachedLayout?.post {
+                            attachedLayout?.visibility = android.view.View.VISIBLE
+                        }
                         val seek = pendingStartPositionMs
                         if (seek > 0L) {
                             pendingStartPositionMs = 0L
