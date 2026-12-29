@@ -42,7 +42,9 @@ replacement = """        // LibVLC is the playback engine; expose it through the
         playerView.setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
         playerView.showController()
         playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
-        netLog("DTS handoff to LibVLC through existing Media3 PlayerView pos=$pos direct=$useDirect")"""
+        netLog("DTS handoff to LibVLC through existing Media3 PlayerView pos=$pos direct=$useDirect")
+        // Briefly show the existing CinePlanet HUD, then hide it automatically.
+        showPlayerHudTemporarily(3500L, showEpisodes = false)"""
 s = s[:start] + replacement + s[end:]
 
 # On return from VLC, restore the original ExoPlayer to PlayerView before releasing the adapter.
