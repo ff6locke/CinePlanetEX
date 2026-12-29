@@ -580,5 +580,122 @@ if "HISTORY active DTS track saved:" not in s:
     if handoff_anchor not in s: raise SystemExit("Could not locate DTS handoff for automatic history persistence")
     s = s.replace(handoff_anchor, handoff_new, 1)
 
+
+engine = root / "app/src/main/java/com/cineplanetex/oktv/playback/CinePlanetLibVlcEngine.kt"
+e = engine.read_text(encoding="utf-8")
+field = "    @Volatile private var seekGraceUntilMs = 0L\n"
+if "var onAudioTrackChanged:" not in e:
+    if field not in e: raise SystemExit("Could not find LibVLC engine state fields")
+    e = e.replace(field, field + "    @Volatile var onAudioTrackChanged: ((String) -> Unit)? = null\n", 1)
+method_anchor = "    fun currentAudioTrackId(): Int = if (released) -1 else runCatching { mediaPlayer.audioTrack }.getOrDefault(-1)\n"
+method = """    fun currentAudioTrackLabel(): String {
+        if (released) return ""
+        val id = currentAudioTrackId()
+        if (id < 0) return ""
+        return audioTrackOptions().firstOrNull { it.first == id }?.second.orEmpty()
+    }
+    private fun reportCurrentAudioTrack() {
+        val label = currentAudioTrackLabel()
+        if (label.isNotBlank()) onAudioTrackChanged?.invoke(label)
+    }
+"""
+if "fun currentAudioTrackLabel()" not in e:
+    if method_anchor not in e: raise SystemExit("Could not find LibVLC current track method")
+    e = e.replace(method_anchor, method + method_anchor, 1)
+select_anchor = """        android.util.Log.i("CinePlanetVLC", "VLC_AUDIO_SELECT id=$trackId before=$before accepted=$accepted after=$after")
+        return accepted
+"""
+select_new = """        android.util.Log.i("CinePlanetVLC", "VLC_AUDIO_SELECT id=$trackId before=$before accepted=$accepted after=$after")
+        if (accepted) reportCurrentAudioTrack()
+        return accepted
+"""
+if select_anchor in e:
+    e = e.replace(select_anchor, select_new, 1)
+elif "if (accepted) reportCurrentAudioTrack()" not in e:
+    raise SystemExit("Could not patch LibVLC explicit track selection callback")
+engine.write_text(e, encoding="utf-8")
+
+vlc_assign = "        vlcEngine = eng\n"
+callback = """        vlcEngine = eng
+        eng.onAudioTrackChanged = { label ->
+            runOnUiThread {
+                if (vlcEngine === eng && label.isNotBlank()) {
+                    updateWatchHistoryAudioTrack(label)
+                    netLog("HISTORY LibVLC -> Exo history key=$currentVideoKey track=$label")
+                }
+            }
+        }
+        val historyTrackPoll = object : Runnable {
+            var attempts = 0
+            override fun run() {
+                if (vlcEngine !== eng || attempts >= 12) return
+                attempts++
+                val label = eng.currentAudioTrackLabel()
+                if (label.isNotBlank()) {
+                    updateWatchHistoryAudioTrack(label)
+                    netLog("HISTORY LibVLC active track key=$currentVideoKey track=$label attempt=$attempts")
+                } else {
+                    mainHandler.postDelayed(this, 500L)
+                }
+            }
+        }
+        mainHandler.postDelayed(historyTrackPoll, 500L)
+"""
+if "HISTORY LibVLC -> Exo history" not in s:
+    if vlc_assign not in s: raise SystemExit("Could not find LibVLC engine assignment in MainActivity")
+    s = s.replace(vlc_assign, callback, 1)
+
+start = s.find("    private fun updateWatchHistoryAudioTrack(trackLabel: String) {")
+end = s.find("    private fun recordWatchHistory(", start)
+if start < 0 or end < 0: raise SystemExit("Could not locate audio history updater")
+upsert = """    private fun updateWatchHistoryAudioTrack(trackLabel: String) {
+        val key = currentVideoKey
+        if (key.isBlank() || trackLabel.isBlank() || currentPlayIsLive) return
+        try {
+            val prefs = getSharedPreferences("playback_history", MODE_PRIVATE)
+            val arr = org.json.JSONArray(prefs.getString("items", "[]") ?: "[]")
+            var updated = false
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                if (obj.optString("key") == key) {
+                    obj.put("audioTrack", trackLabel)
+                    obj.put("audioTrackUpdatedAt", System.currentTimeMillis())
+                    updated = true
+                    break
+                }
+            }
+            if (!updated && lastPlayUrl.isNotBlank()) {
+                val entry = org.json.JSONObject().apply {
+                    put("key", key)
+                    put("title", key)
+                    put("url", lastPlayUrl)
+                    put("source", historySource)
+                    put("site", historySite)
+                    put("headers", lastPlayHeaders)
+                    put("pos", activePositionMs())
+                    put("dur", activeDurationMs())
+                    put("ts", System.currentTimeMillis())
+                    put("audioTrack", trackLabel)
+                    put("audioTrackUpdatedAt", System.currentTimeMillis())
+                }
+                val rebuilt = org.json.JSONArray().put(entry)
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    if (obj.optString("key") != key && rebuilt.length() < 50) rebuilt.put(obj)
+                }
+                prefs.edit().putString("items", rebuilt.toString()).apply()
+                updated = true
+            } else if (updated) {
+                prefs.edit().putString("items", arr.toString()).apply()
+            }
+            netLog("HISTORY audio track upsert key=$key track=$trackLabel updated=$updated")
+        } catch (t: Throwable) {
+            netLog("HISTORY audio track save failed: " + t.javaClass.simpleName + ": " + t.message)
+        }
+    }
+
+"""
+s=s[:start]+upsert+s[end:]
+
 main.write_text(s, encoding="utf-8")
 print("Routed native seek/remote/play controls to active engine, disabled VLC center spinner, and added delayed audio-track discovery.")
