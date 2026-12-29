@@ -375,5 +375,51 @@ s = s.replace(
         }"""
 )
 
+
+# Final guard: older replacement anchors above do not match every MainActivity variant.
+# During DTS playback the native overlay must never send pause/fast-forward to the
+# suspended ExoPlayer instance.
+toggle_old = """    private fun toggleNativePlayPause() {
+        val p = exoPlayer ?: return
+"""
+toggle_new = """    private fun toggleNativePlayPause() {
+        val vlc = vlcEngine
+        if (vlc != null) {
+            if (vlc.isPlaying()) {
+                vlc.pause()
+                nativeStatusText.text = "已暂停 (按确认键继续)"
+                flashCenterOsd("⏸ 已暂停", 2500L)
+            } else {
+                vlc.play()
+                nativeStatusText.text = hardwareStatusText()
+                flashCenterOsd("▶ 继续播放", 1200L)
+            }
+            showPlayerHudTemporarily(2500L)
+            return
+        }
+        val p = exoPlayer ?: return
+"""
+if toggle_old in s:
+    s = s.replace(toggle_old, toggle_new, 1)
+elif toggle_new not in s:
+    raise SystemExit("Could not patch native play/pause to use active LibVLC engine")
+
+right_old = """                    exoPlayer?.let { p ->
+                        val dur = if (p.duration > 0L) p.duration else Long.MAX_VALUE
+                        val target = minOf(dur, p.currentPosition + 15000L)
+                        p.seekTo(target)
+                        val clockStr = if (p.duration > 0L) "${formatMsClock(target)} / ${formatMsClock(p.duration)}" else formatMsClock(target)
+"""
+right_new = """                    run {
+                        val dur = activeDurationMs().takeIf { it > 0L } ?: Long.MAX_VALUE
+                        val target = minOf(dur, activePositionMs() + 15000L)
+                        seekActiveTo(target)
+                        val clockStr = if (dur != Long.MAX_VALUE) "${formatMsClock(target)} / ${formatMsClock(dur)}" else formatMsClock(target)
+"""
+if right_old in s:
+    s = s.replace(right_old, right_new, 1)
+elif right_new not in s:
+    raise SystemExit("Could not patch native fast-forward to use active LibVLC engine")
+
 main.write_text(s, encoding="utf-8")
 print("Routed native seek/remote/play controls to active engine, disabled VLC center spinner, and added delayed audio-track discovery.")
