@@ -4,6 +4,29 @@ from pathlib import Path
 root = Path(os.environ["PROJECT_ROOT"])
 source = root / "app/src/main/java/com/cineplanetex/oktv/MainActivity.kt"
 text = source.read_text(encoding="utf-8")
+# After a user leaves a DTS/DTS-HD track, keep ExoPlayer active and do not immediately
+# hand the same stream back to LibVLC while ExoPlayer is restoring its default track.
+flag = "    private var preferExoAfterLeavingDts = false\\n"
+if "preferExoAfterLeavingDts" not in text:
+    dts_anchor = "    private val DTS_VIA_VLC = true\\n"
+    if dts_anchor not in text:
+        raise SystemExit("Could not locate DTS_VIA_VLC setting for Exo return preference")
+    text = text.replace(dts_anchor, dts_anchor + flag, 1)
+handoff_old = """            val wantVlc = isDtsSelected(p) && (DTS_VIA_VLC || !dtsDecodableHere(p)) && !vlcUnsafe()
+            if (wantVlc && vlcEngine == null) startLibVlcHandoff(p)
+            else if (!wantVlc && vlcEngine != null) stopLibVlcHandoff(p)"""
+handoff_new = """            if (preferExoAfterLeavingDts) {
+                if (!isDtsSelected(p)) preferExoAfterLeavingDts = false
+                return
+            }
+            val wantVlc = isDtsSelected(p) && (DTS_VIA_VLC || !dtsDecodableHere(p)) && !vlcUnsafe()
+            if (wantVlc && vlcEngine == null) startLibVlcHandoff(p)
+            else if (!wantVlc && vlcEngine != null) stopLibVlcHandoff(p)"""
+if handoff_old in text:
+    text = text.replace(handoff_old, handoff_new, 1)
+elif "if (preferExoAfterLeavingDts)" not in text:
+    raise SystemExit("Could not locate handoffForDts decision block")
+
 # Keep the VLC surface hidden during the engine/audio handoff. The LibVLC Vout
 # event reveals it only after video output is actually ready.
 text = text.replace("layout.visibility = View.VISIBLE", "layout.visibility = View.INVISIBLE", 1)
@@ -97,6 +120,11 @@ old_stop = '''        p.seekTo(pos)
         netLog("DTS handoff back to ExoPlayer pos=$pos")
 '''
 new_stop = '''        try {
+            // Re-select ExoPlayer's default audio track instead of retaining the DTS override.
+            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                .build()
             p.seekTo(pos)
             p.prepare()
             p.play()
