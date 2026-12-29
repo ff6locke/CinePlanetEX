@@ -211,14 +211,100 @@ speed_guard_old = """        override fun run() {
             val centerVis = centerSpeedText?.visibility == View.VISIBLE
 """
 speed_guard_new = """        override fun run() {
-            // LibVLC playback must never display the centre network-rate badge.
-            if (vlcEngine != null) centerSpeedText?.visibility = View.GONE
             val centerVis = centerSpeedText?.visibility == View.VISIBLE
 """
 if speed_guard_old in s:
     s = s.replace(speed_guard_old, speed_guard_new, 1)
 else:
     raise SystemExit("Network speed runnable anchor not found")
+
+
+# Add a dedicated LibVLC buffering HUD. It is driven by LibVLC's real buffering state,
+# not Media3's adapter state, so it disappears as soon as VLC resumes playback.
+field_anchor = "    private var vlcEngine: com.cineplanetex.oktv.playback.CinePlanetLibVlcEngine? = null\n"
+if "vlcBufferingSpinner" not in s:
+    if field_anchor not in s: raise SystemExit("Could not find vlcEngine field for buffering HUD")
+    s = s.replace(field_anchor, field_anchor +
+        "    private var vlcBufferingSpinner: android.widget.ProgressBar? = null\n" +
+        "    private var vlcBufferingHudRunnable: Runnable? = null\n", 1)
+
+ui_anchor = """        nativePlayerContainer.addView(centerSpeedText, speedLp)
+
+
+
+        // Center Floating OSD Pill"""
+ui_new = """        speedLp.topMargin = (54 * resources.displayMetrics.density).toInt()
+        nativePlayerContainer.addView(centerSpeedText, speedLp)
+        vlcBufferingSpinner = android.widget.ProgressBar(this).apply {
+            isIndeterminate = true
+            visibility = View.GONE
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#00E5FF"))
+        }
+        nativePlayerContainer.addView(
+            vlcBufferingSpinner,
+            FrameLayout.LayoutParams(
+                (42 * resources.displayMetrics.density).toInt(),
+                (42 * resources.displayMetrics.density).toInt()
+            ).apply { gravity = android.view.Gravity.CENTER }
+        )
+
+        // Center Floating OSD Pill"""
+if "vlcBufferingSpinner = android.widget.ProgressBar(this)" not in s:
+    if ui_anchor not in s: raise SystemExit("Could not find center speed UI insertion point")
+    s = s.replace(ui_anchor, ui_new, 1)
+
+handoff_anchor = """        netLog("DTS handoff to LibVLC through existing Media3 PlayerView pos=$pos direct=$useDirect")
+        Toast.makeText(this, "DTS 使用 VLC 播放", Toast.LENGTH_SHORT).show()"""
+handoff_new = """        netLog("DTS handoff to LibVLC through existing Media3 PlayerView pos=$pos direct=$useDirect")
+        // Reveal the video surface only after the existing PlayerView/controls own the adapter.
+        eng.revealVideoWhenReady()
+        vlcBufferingHudRunnable?.let { mainHandler.removeCallbacks(it) }
+        val bufferingHud = object : Runnable {
+            override fun run() {
+                val active = vlcEngine
+                if (active == null) {
+                    vlcBufferingSpinner?.visibility = View.GONE
+                    centerSpeedText?.visibility = View.GONE
+                    speedHandler.removeCallbacks(speedRunnable)
+                    vlcBufferingHudRunnable = null
+                    return
+                }
+                val buffering = active.isBuffering()
+                vlcBufferingSpinner?.visibility = if (buffering) View.VISIBLE else View.GONE
+                centerSpeedText?.visibility = if (buffering) View.VISIBLE else View.GONE
+                if (buffering) {
+                    if (!speedHandler.hasCallbacks(speedRunnable)) {
+                        lastRxBytes = android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid())
+                        lastProxyUpstreamBytes = proxyUpstreamBytes.get()
+                        lastRxTime = System.currentTimeMillis()
+                        speedHandler.postDelayed(speedRunnable, 1000L)
+                    }
+                } else {
+                    speedHandler.removeCallbacks(speedRunnable)
+                }
+                mainHandler.postDelayed(this, 250L)
+            }
+        }
+        vlcBufferingHudRunnable = bufferingHud
+        mainHandler.post(bufferingHud)
+        Toast.makeText(this, "DTS 使用 VLC 播放", Toast.LENGTH_SHORT).show()"""
+if "val bufferingHud = object : Runnable" not in s:
+    if handoff_anchor not in s: raise SystemExit("Could not find LibVLC handoff HUD insertion point")
+    s = s.replace(handoff_anchor, handoff_new, 1)
+
+stop_anchor = """        val pos = eng.currentTimeMs()
+        hideVlcControls()"""
+stop_new = """        val pos = eng.currentTimeMs()
+        vlcBufferingHudRunnable?.let { mainHandler.removeCallbacks(it) }
+        vlcBufferingHudRunnable = null
+        vlcBufferingSpinner?.visibility = View.GONE
+        centerSpeedText?.visibility = View.GONE
+        speedHandler.removeCallbacks(speedRunnable)
+        hideVlcControls()"""
+if "vlcBufferingHudRunnable = null" not in s:
+    if stop_anchor not in s: raise SystemExit("Could not find LibVLC stop path for buffering HUD cleanup")
+    s = s.replace(stop_anchor, stop_new, 1)
+
 
 main.write_text(s, encoding="utf-8")
 print("Routed native seek/remote/play controls to active engine, disabled VLC center spinner, and added delayed audio-track discovery.")
