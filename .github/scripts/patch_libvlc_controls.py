@@ -207,5 +207,18 @@ if buffering_badge_old in s:
 else:
     raise SystemExit("Centre network-speed badge patch anchor not found")
 
+speed_guard_old = """        override fun run() {
+            val centerVis = centerSpeedText?.visibility == View.VISIBLE
+"""
+speed_guard_new = """        override fun run() {
+            // LibVLC playback must never display the centre network-rate badge.
+            if (vlcEngine != null) centerSpeedText?.visibility = View.GONE
+            val centerVis = centerSpeedText?.visibility == View.VISIBLE
+"""
+if speed_guard_old in s:
+    s = s.replace(speed_guard_old, speed_guard_new, 1)
+else:
+    raise SystemExit("Network speed runnable anchor not found")
+
 main.write_text(s, encoding="utf-8")
 print("Routed native seek/remote/play controls to active engine, disabled VLC center spinner, and added delayed audio-track discovery.")
