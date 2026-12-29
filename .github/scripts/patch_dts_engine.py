@@ -13,6 +13,9 @@ new = '''    private val mediaPlayer = MediaPlayer(libVlc)
     private var attachedLayout: VLCVideoLayout? = null
     private var released = false
     @Volatile private var allowVideoSurface = false
+    @Volatile private var playbackRequested = false
+    @Volatile private var lastProgressPositionMs = 0L
+    @Volatile private var lastProgressAtMs = 0L
 
     init {
         // Match the confirmed DTS-passthrough configuration from working build #634.
@@ -103,7 +106,46 @@ if open_old not in text:
     raise SystemExit("Could not find LibVLC open/start-position block")
 text = text.replace(open_old, open_new, 1)
 
-method_anchor = "    fun currentTimeMs(): Long = if (released) 0L else mediaPlayer.time.coerceAtLeast(0L)\n"
+# Track user playback intent and detect a stalled VLC clock when Buffering events stop arriving.
+play_old = '''    fun play() { if (!released) mediaPlayer.play() }
+    fun pause() { if (!released) mediaPlayer.pause() }
+    fun isPlaying(): Boolean = !released && mediaPlayer.isPlaying
+    fun isBuffering(): Boolean = !released && buffering
+'''
+play_new = '''    fun play() {
+        if (!released) {
+            playbackRequested = true
+            lastProgressPositionMs = mediaPlayer.time.coerceAtLeast(0L)
+            lastProgressAtMs = android.os.SystemClock.elapsedRealtime()
+            mediaPlayer.play()
+        }
+    }
+    fun pause() {
+        if (!released) {
+            playbackRequested = false
+            mediaPlayer.pause()
+        }
+    }
+    fun isPlaying(): Boolean = !released && mediaPlayer.isPlaying
+    fun isBuffering(): Boolean {
+        if (released || ended || !playbackRequested) return false
+        if (!started) return buffering
+        val now = android.os.SystemClock.elapsedRealtime()
+        val position = mediaPlayer.time.coerceAtLeast(0L)
+        if (position > lastProgressPositionMs) {
+            lastProgressPositionMs = position
+            lastProgressAtMs = now
+            buffering = false
+            return false
+        }
+        return buffering || now - lastProgressAtMs >= 1500L
+    }
+'''
+if play_old not in text:
+    raise SystemExit("Could not find LibVLC playback-state methods")
+text = text.replace(play_old, play_new, 1)
+
+method_anchor = "    fun currentTimeMs(): Long = if (released) 0L else mediaPlayer.time.coerceAtLeast(0L)\\n"
 if "fun revealVideoWhenReady()" not in text:
     text = text.replace(method_anchor, method_anchor +
         '    fun revealVideoWhenReady() {\n' +
