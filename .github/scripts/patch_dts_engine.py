@@ -144,7 +144,7 @@ play_new = '''    fun play() {
         return buffering || now - lastProgressAtMs >= 1500L
     }
 '''
-pattern = r'    fun play\(\).*?    fun isBuffering\(\): Boolean = !released && buffering\n'
+pattern = r'    fun play\(\).*?    fun isPlaying\(\): Boolean = !released && mediaPlayer\.isPlaying\n'
 text, replacements = re.subn(pattern, play_new, text, count=1, flags=re.S)
 if replacements != 1:
     raise SystemExit("Could not locate LibVLC play/pause/buffering methods by structure")
