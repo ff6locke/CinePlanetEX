@@ -421,5 +421,95 @@ if right_old in s:
 elif right_new not in s:
     raise SystemExit("Could not patch native fast-forward to use active LibVLC engine")
 
+
+# Persist the actual LibVLC audio choice in the native VOD history record.
+# Store the human-readable codec/channel label, never LibVLC's transient track ID.
+history_anchor = "    private fun recordWatchHistory(key: String, url: String, title: String, headersJson: String?, pos: Long, dur: Long) {"
+history_helper = """    private fun updateWatchHistoryAudioTrack(trackLabel: String) {
+        val key = currentVideoKey
+        if (key.isBlank() || trackLabel.isBlank()) return
+        try {
+            val prefs = getSharedPreferences("playback_history", MODE_PRIVATE)
+            val arr = org.json.JSONArray(prefs.getString("items", "[]") ?: "[]")
+            var updated = false
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                if (obj.optString("key") == key) {
+                    obj.put("audioTrack", trackLabel)
+                    obj.put("audioTrackUpdatedAt", System.currentTimeMillis())
+                    updated = true
+                    break
+                }
+            }
+            if (updated) prefs.edit().putString("items", arr.toString()).apply()
+            netLog("HISTORY audio track saved key=$key track=$trackLabel updated=$updated")
+        } catch (t: Throwable) {
+            netLog("HISTORY audio track save failed: ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+"""
+if "private fun updateWatchHistoryAudioTrack(" not in s:
+    if history_anchor not in s: raise SystemExit("Could not find watch-history writer for audio-track persistence")
+    s = s.replace(history_anchor, history_helper + history_anchor, 1)
+
+# Preserve the previous track label when the same video is recorded again.
+entry_anchor = """            val newArr = org.json.JSONArray()
+            val entry = org.json.JSONObject().apply {
+                put("key", key)
+"""
+entry_new = """            val newArr = org.json.JSONArray()
+            var previousAudioTrack = ""
+            for (i in 0 until arr.length()) {
+                val old = arr.optJSONObject(i) ?: continue
+                if (old.optString("key") == key) {
+                    previousAudioTrack = old.optString("audioTrack")
+                    break
+                }
+            }
+            val entry = org.json.JSONObject().apply {
+                put("key", key)
+                if (previousAudioTrack.isNotBlank()) put("audioTrack", previousAudioTrack)
+"""
+if entry_anchor in s:
+    s = s.replace(entry_anchor, entry_new, 1)
+elif "var previousAudioTrack = \"\"" not in s:
+    raise SystemExit("Could not preserve prior audio track when updating history")
+
+# Save the selected codec/channel label as soon as the user chooses a VLC track.
+selection_anchor = """                        val accepted = engine.selectAudioTrack(selected.first)
+                        netLog("VLC_UI selected audio track id=${selected.first} name=${selected.second} accepted=$accepted")
+                        if (accepted) {
+"""
+selection_new = """                        val accepted = engine.selectAudioTrack(selected.first)
+                        netLog("VLC_UI selected audio track id=${selected.first} name=${selected.second} accepted=$accepted")
+                        if (accepted) {
+                            updateWatchHistoryAudioTrack(selected.second)
+"""
+if selection_anchor in s:
+    s = s.replace(selection_anchor, selection_new, 1)
+elif "updateWatchHistoryAudioTrack(selected.second)" not in s:
+    raise SystemExit("Could not find LibVLC audio selection callback")
+
+# Add the stored audio label to the History cards in the WebView UI.
+assets = root / "app/src/main/assets/index.html"
+if assets.exists():
+    html = assets.read_text(encoding="utf-8")
+    old_line = '        const durText = dur > 0 ? ` / ${formatHistoryTime(dur)}` : "";'
+    new_line = old_line + """
+        const audioTrackText = String(item.audioTrack || "").trim();
+        const audioTrackHtml = audioTrackText ? `<div style="font-size:12px;color:#fbbf24;margin-top:4px;">音轨 / Audio: ${audioTrackText.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>` : "";"""
+    if "const audioTrackHtml = audioTrackText" not in html:
+        if old_line not in html: raise SystemExit("Could not find history card duration label insertion point")
+        html = html.replace(old_line, new_line, 1)
+    old_card = '${posText}${durText}</div>'
+    new_card = '${posText}${durText}${audioTrackHtml}</div>'
+    if new_card not in html:
+        if old_card not in html: raise SystemExit("Could not find history card progress text")
+        html = html.replace(old_card, new_card, 1)
+    assets.write_text(html, encoding="utf-8")
+else:
+    raise SystemExit("Could not find app assets/index.html for history display update")
+
 main.write_text(s, encoding="utf-8")
 print("Routed native seek/remote/play controls to active engine, disabled VLC center spinner, and added delayed audio-track discovery.")
