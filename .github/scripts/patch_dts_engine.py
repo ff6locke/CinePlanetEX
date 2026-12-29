@@ -53,6 +53,9 @@ open_new = '''        // Mirror the real LibVLC lifecycle into the Media3 adapte
         buffering = true
         started = false
         ended = false
+        playbackRequested = true
+        lastProgressPositionMs = 0L
+        lastProgressAtMs = android.os.SystemClock.elapsedRealtime()
         mediaPlayer.setEventListener(object : MediaPlayer.EventListener {
             override fun onEvent(event: MediaPlayer.Event) {
                 when (event.type) {
@@ -74,6 +77,9 @@ open_new = '''        // Mirror the real LibVLC lifecycle into the Media3 adapte
                         buffering = false
                         started = true
                         ended = false
+                        playbackRequested = true
+                        lastProgressPositionMs = mediaPlayer.time.coerceAtLeast(0L)
+                        lastProgressAtMs = android.os.SystemClock.elapsedRealtime()
                         if (allowVideoSurface) {
                             attachedLayout?.post {
                                 if (allowVideoSurface && started) attachedLayout?.visibility = android.view.View.VISIBLE
@@ -88,6 +94,7 @@ open_new = '''        // Mirror the real LibVLC lifecycle into the Media3 adapte
                     MediaPlayer.Event.Paused -> {
                         buffering = false
                         started = true
+                        playbackRequested = false
                     }
                     MediaPlayer.Event.EndReached -> {
                         buffering = false
