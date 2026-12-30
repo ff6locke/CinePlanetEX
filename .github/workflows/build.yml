@@ -212,6 +212,9 @@ jobs:
       - name: Route existing seek, playback and audio-track controls to LibVLC
         run: python3 .github/scripts/patch_libvlc_controls.py
 
+      - name: Add EXO/VLC whole-session player switch
+        run: python3 .github/scripts/patch_player_switch.py
+
       - name: Export extracted Android source for player-adapter work
         run: |
           mkdir -p "$RUNNER_TEMP/cineplanet-source"
