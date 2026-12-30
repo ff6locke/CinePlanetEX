@@ -157,8 +157,7 @@ if spinner_anchor in s and "removeView(exoBufferingView)" not in s:
 # Poll VLC audio tracks briefly; LibVLC may expose them only after the stream starts.
 start = s.find("    private fun showVlcAudioTrackDialog() {")
 end = s.find("\n    private fun showTrackSelectorDialog", start)
-if start < 0 or end < 0: raise SystemExit("VLC audio dialog function not found")
-dialog = """    private fun showVlcAudioTrackDialog() {
+if start < 0 or end < 0: raise SystemExit("VLC audio dialog function not found")dialog = """    private fun showVlcAudioTrackDialog() {
         val engine = vlcEngine ?: return
         val deadline = android.os.SystemClock.uptimeMillis() + 6000L
         fun loadTracks() {
@@ -264,6 +263,10 @@ if "vlcBufferingSpinner = android.widget.ProgressBar(this)" not in s:
     s = s.replace(ui_anchor, ui_new, 1)
 
 handoff_anchor = """        netLog("DTS handoff to LibVLC through existing Media3 PlayerView pos=$pos direct=$useDirect")"""
+if handoff_anchor not in s:
+    handoff_anchor = """        netLog("DTS handoff to LibVLC with controls hidden pos=$pos direct=$useDirect")"""
+if handoff_anchor not in s:
+    handoff_anchor = """        netLog("DTS handoff to libVLC pos=$pos direct=$useDirect")"""
 handoff_new = """        netLog("DTS handoff to LibVLC through existing Media3 PlayerView pos=$pos direct=$useDirect")
         // Reveal the video surface only after the existing PlayerView/controls own the adapter.
         eng.revealVideoWhenReady()
@@ -317,8 +320,7 @@ handoff_new = """        netLog("DTS handoff to LibVLC through existing Media3 P
                     if (!speedHandler.hasCallbacks(speedRunnable)) {
                         lastRxBytes = android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid())
                         lastProxyUpstreamBytes = proxyUpstreamBytes.get()
-                        lastRxTime = System.currentTimeMillis()
-                        speedHandler.postDelayed(speedRunnable, 1000L)
+                        lastRxTime = System.currentTimeMillis()                        speedHandler.postDelayed(speedRunnable, 1000L)
                     }
                 } else {
                     speedHandler.removeCallbacks(speedRunnable)
@@ -477,8 +479,7 @@ elif "var previousAudioTrack = \"\"" not in s:
     raise SystemExit("Could not preserve prior audio track when updating history")
 
 # Save the selected codec/channel label as soon as the user chooses a VLC track.
-selection_anchor = """                        val accepted = engine.selectAudioTrack(selected.first)
-                        netLog("VLC_UI selected audio track id=${selected.first} name=${selected.second} accepted=$accepted")
+selection_anchor = """                        val accepted = engine.selectAudioTrack(selected.first)                        netLog("VLC_UI selected audio track id=${selected.first} name=${selected.second} accepted=$accepted")
                         if (accepted) {
 """
 selection_new = """                        val accepted = engine.selectAudioTrack(selected.first)
@@ -637,8 +638,7 @@ callback = """        vlcEngine = eng
                 } else {
                     mainHandler.postDelayed(this, 500L)
                 }
-            }
-        }
+            }        }
         mainHandler.postDelayed(historyTrackPoll, 500L)
 """
 if "HISTORY LibVLC -> Exo history" not in s:
@@ -798,155 +798,3 @@ if "private fun saveDtsWatchHistoryTrack(" not in s:
                     put("audioTrack", trackLabel)
                     put("audioTrackUpdatedAt", System.currentTimeMillis())
                 }
-                val next = org.json.JSONArray().put(entry)
-                for (i in 0 until arr.length()) {
-                    val obj = arr.optJSONObject(i) ?: continue
-                    if (obj.optString("key") != key && next.length() < 50) next.put(obj)
-                }
-                prefs.edit().putString("items", next.toString()).commit()
-                netLog("HISTORY DTS record created key=$key track=$trackLabel")
-                return
-            }
-            prefs.edit().putString("items", arr.toString()).commit()
-            netLog("HISTORY DTS field saved key=$key track=$trackLabel found=$found")
-        } catch (t: Throwable) {
-            netLog("HISTORY DTS save failed: " + t.javaClass.simpleName + ": " + t.message)
-        }
-    }
-
-"""
-    anchor = "    private fun recordWatchHistory(key: String, url: String, title: String, headersJson: String?, pos: Long, dur: Long) {"
-    if anchor not in s: raise SystemExit("DTS history helper insertion anchor missing")
-    s = s.replace(anchor, dts_helper + anchor, 1)
-
-# Preserve dtsAudioTrack when recordWatchHistory rebuilds an existing entry.
-if 'put("dtsAudioTrack", previousDtsAudioTrack)' not in s:
-    old = """            var previousAudioTrack = ""
-            for (i in 0 until arr.length()) {
-                val old = arr.optJSONObject(i) ?: continue
-                if (old.optString("key") == key) {
-                    previousAudioTrack = old.optString("audioTrack")
-                    break
-                }
-            }
-"""
-    new = """            var previousAudioTrack = ""
-            var previousDtsAudioTrack = ""
-            for (i in 0 until arr.length()) {
-                val old = arr.optJSONObject(i) ?: continue
-                if (old.optString("key") == key) {
-                    previousAudioTrack = old.optString("audioTrack")
-                    previousDtsAudioTrack = old.optString("dtsAudioTrack")
-                    break
-                }
-            }
-"""
-    if old in s:
-        s = s.replace(old, new, 1)
-        s = s.replace('if (previousAudioTrack.isNotBlank()) put("audioTrack", previousAudioTrack)',
-                      'if (previousAudioTrack.isNotBlank()) put("audioTrack", previousAudioTrack)\n                if (previousDtsAudioTrack.isNotBlank()) put("dtsAudioTrack", previousDtsAudioTrack)', 1)
-    else:
-        raise SystemExit("Could not patch recordWatchHistory to preserve DTS field")
-
-# Save the DTS-specific field at the exact moment selected DTS metadata is available.
-needle = "                    activeDtsHistoryLabel = historyDtsLabel\n                    updateWatchHistoryAudioTrack(historyDtsLabel)"
-if "saveDtsWatchHistoryTrack(historyDtsLabel)" not in s:
-    if needle not in s: raise SystemExit("DTS handoff save point missing")
-    s = s.replace(needle, needle + "\n                    saveDtsWatchHistoryTrack(historyDtsLabel)", 1)
-
-# Save from the explicit Exo audio-picker action as well, before Exo restarts.
-needle = """                        updateWatchHistoryAudioTrack(historyAudioLabel)
-                        netLog("HISTORY Exo audio track selected key=$currentVideoKey track=$historyAudioLabel")
-"""
-replacement = """                        updateWatchHistoryAudioTrack(historyAudioLabel)
-                        if ((fmt.sampleMimeType ?: "").startsWith("audio/vnd.dts")) {
-                            activeDtsHistoryLabel = historyAudioLabel
-                            saveDtsWatchHistoryTrack(historyAudioLabel)
-                        }
-                        netLog("HISTORY Exo audio track selected key=$currentVideoKey track=$historyAudioLabel")
-"""
-if "saveDtsWatchHistoryTrack(historyAudioLabel)" not in s:
-    if needle not in s: raise SystemExit("Exo audio-picker save point missing")
-    s = s.replace(needle, replacement, 1)
-
-# History cards prefer the dedicated DTS field, even if another callback later
-# changes the generic audioTrack field.
-if "const dtsAudioTrackText = String(item.dtsAudioTrack ||" not in html:
-    needle = '        const audioTrackText = String(item.audioTrack || "").trim();'
-    replacement = '        const dtsAudioTrackText = String(item.dtsAudioTrack || "").trim();\n        const audioTrackText = dtsAudioTrackText || String(item.audioTrack || "").trim();'
-    if needle not in html: raise SystemExit("History audio label display line missing")
-    html = html.replace(needle, replacement, 1)
-    assets.write_text(html, encoding="utf-8")
-
-main.write_text(s, encoding="utf-8")
-print("Routed native seek/remote/play controls to active engine, disabled VLC center spinner, and added delayed audio-track discovery.")
-
-
-# Keep VOD resume/history position synchronized while LibVLC owns DTS playback.
-# The existing save routine used only ExoPlayer.currentPosition, which is frozen
-# at the handoff position after ExoPlayer is stopped.
-if "private var lastVlcHistoryPositionSaveAtMs" not in s:
-    marker = "    private var currentVideoKey: String = \"\""
-    if marker not in s:
-        raise SystemExit("History position field anchor not found")
-    s = s.replace(marker, marker + "\n    private var lastVlcHistoryPositionSaveAtMs: Long = 0L", 1)
-
-start = s.find("    private fun saveCurrentPlaybackPosition() {")
-end = s.find("\n    private var isUserSeeking", start)
-if start < 0 or end < 0:
-    raise SystemExit("saveCurrentPlaybackPosition function anchors not found")
-replacement = """    private fun saveCurrentPlaybackPosition() {
-        val key = currentVideoKey
-        if (key.isBlank() || currentPlayIsLive) return
-        // During DTS handoff ExoPlayer is deliberately stopped. Read progress
-        // from LibVLC instead of its stale pre-handoff position.
-        val vlc = vlcEngine
-        val pos = (vlc?.currentTimeMs() ?: exoPlayer?.currentPosition ?: 0L).coerceAtLeast(0L)
-        val dur = (vlc?.durationMs() ?: exoPlayer?.duration ?: 0L).coerceAtLeast(0L)
-        if (pos > 5000L && (dur <= 0L || pos < dur - 10000L)) {
-            val prefs = getSharedPreferences("playback_pos", MODE_PRIVATE)
-            prefs.edit().putLong(key, pos).commit()
-            try {
-                val hPrefs = getSharedPreferences("playback_history", MODE_PRIVATE)
-                val arr = org.json.JSONArray(hPrefs.getString("items", "[]") ?: "[]")
-                var found = false
-                for (i in 0 until arr.length()) {
-                    val obj = arr.optJSONObject(i) ?: continue
-                    if (obj.optString("key") == key) {
-                        obj.put("pos", pos)
-                        if (dur > 0L) obj.put("dur", dur)
-                        obj.put("ts", System.currentTimeMillis())
-                        found = true
-                        break
-                    }
-                }
-                if (found) hPrefs.edit().putString("items", arr.toString()).commit()
-                netLog("HISTORY position saved engine=" + (if (vlc != null) "LibVLC" else "ExoPlayer") + " key=$key pos=$pos dur=$dur found=$found")
-            } catch (t: Throwable) {
-                netLog("HISTORY position save failed: " + t.javaClass.simpleName + ": " + t.message)
-            }
-        } else if (dur > 0L && pos >= dur - 10000L) {
-            getSharedPreferences("playback_pos", MODE_PRIVATE).edit().remove(key).commit()
-        }
-    }
-"""
-s = s[:start] + replacement + s[end:]
-
-# The existing UI ticker runs every 500 ms; persist LibVLC progress every 1 second.
-ticker_anchor = """                    val pos = activePositionMs()
-                    if (dur > 0L && !isUserSeeking) {"""
-ticker_replacement = """                    val pos = activePositionMs()
-                    if (vlcEngine != null && android.os.SystemClock.uptimeMillis() - lastVlcHistoryPositionSaveAtMs >= 1000L) {
-                        lastVlcHistoryPositionSaveAtMs = android.os.SystemClock.uptimeMillis()
-                        saveCurrentPlaybackPosition()
-                    }
-                    if (dur > 0L && !isUserSeeking) {"""
-if "lastVlcHistoryPositionSaveAtMs >= 5000L" not in s:
-    if ticker_anchor not in s:
-        raise SystemExit("Progress ticker history-save anchor not found")
-    s = s.replace(ticker_anchor, ticker_replacement, 1)
-
-print("Patched VOD history/resume progress to persist active LibVLC position and duration every 1 second")
-
-# Write MainActivity after all history-progress modifications above.
-main.write_text(s, encoding="utf-8")
