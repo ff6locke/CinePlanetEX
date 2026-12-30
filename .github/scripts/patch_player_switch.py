@@ -37,11 +37,7 @@ old_audio = '''                            if (selected.second.contains("DTS", i
                                 Toast.makeText(this, "Switching to ExoPlayer / 切换到 ExoPlayer", Toast.LENGTH_SHORT).show()
                                 mainHandler.post { exoPlayer?.let { stopLibVlcHandoff(it) } }
                             }'''
-new_audio = '''                            if (selected.second.contains("DTS", ignoreCase = true)) {
-                                Toast.makeText(this, "DTS passthrough active / DTS 直通播放", Toast.LENGTH_SHORT).show()
-                            } else {
-                                Toast.makeText(this, "VLC audio track active / VLC 音轨播放中", Toast.LENGTH_SHORT).show()
-                            }'''
+new_audio = '''                            // Silent track change; retain the selected playback engine.'''
 if old_audio in s:
     s = s.replace(old_audio, new_audio, 1)
 elif "Switching to ExoPlayer / 切换到 ExoPlayer" in s:
