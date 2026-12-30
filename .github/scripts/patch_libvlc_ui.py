@@ -122,5 +122,26 @@ s = re.sub(
 )
 if "private fun showVlcControls(" in s or "vlcSeekBar" in s or "vlcClockLabel" in s:
     raise SystemExit("Old separate VLC controls were not fully removed")
+# Remove DTS/VLC playback confirmation toasts from the generated activity.
+s = re.sub(
+    r'(?m)^\\s*Toast\\.makeText\\([^\\n]*(?:DTS|VLC)[^\\n]*\\)\\.show\\(\\)\\s*
+print("Integrated LibVLC adapter into the existing PlayerView; removed separate VLC controls.")
+,
+    '',
+    s,
+)
+# Hide the controller immediately when a LibVLC handoff begins.
+start_method = "    private fun startLibVlcHandoff(p: ExoPlayer) {"
+start_at = s.find(start_method)
+if start_at < 0:
+    raise SystemExit("Could not locate startLibVlcHandoff to hide the interface immediately")
+body_at = s.find("\\n", start_at) + 1
+hide_now = """        playerView.setControllerAutoShow(false)
+        playerView.hideController()
+        playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
+"""
+if "playerView.setControllerAutoShow(false)" not in s[body_at:body_at+500]:
+    s = s[:body_at] + hide_now + s[body_at:]
+
 main.write_text(s, encoding="utf-8")
 print("Integrated LibVLC adapter into the existing PlayerView; removed separate VLC controls.")
