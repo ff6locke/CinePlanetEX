@@ -85,12 +85,13 @@ snapshot_new = '            poster: item.pic || item.poster || "",\n            
 if snapshot_old in h and snapshot_new not in h:
     h = h.replace(snapshot_old, snapshot_new, 1)
 
-# Ensure the banner remains part of each history card.
-card_anchor = '''          <div class="telemetry-box focusable" tabindex="0" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
-            ${bannerHtml}
-            <div>
-              <div style="font-size:14px;font-weight:700;margin-bottom:4px;word-break:break-word;">${safeTitle}</div>'''
-if card_anchor not in h:
-    raise SystemExit("Could not find history card banner insertion")
+# Insert the banner directly before the history title, independent of card layout markup.
+title_token = '${safeTitle}'
+title_pos = h.find(title_token)
+if title_pos < 0:
+    raise SystemExit("Could not find history card title placeholder")
+prefix = h[max(0, title_pos - 500):title_pos]
+if '${bannerHtml}' not in prefix:
+    h = h[:title_pos] + '${bannerHtml}\\n            ' + h[title_pos:]
 html.write_text(h, encoding="utf-8")
 print("Fixed history banners to read VOD pic/poster fields, use posterSrc() for protected images, and refresh after native poster fetch.")
