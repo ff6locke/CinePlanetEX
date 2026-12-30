@@ -203,6 +203,9 @@ jobs:
       - name: Restore confirmed LibVLC digital passthrough configuration
         run: python3 .github/scripts/patch_dts_engine.py
 
+      - name: Add HLS-aware LibVLC source relay
+        run: python3 .github/scripts/patch_libvlc_hls_relay.py
+
       - name: Add Media3 LibVLC player adapter
         run: python3 .github/scripts/patch_libvlc_adapter.py
 
