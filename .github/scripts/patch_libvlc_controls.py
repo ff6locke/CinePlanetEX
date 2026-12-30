@@ -170,24 +170,32 @@ dialog = """    private fun showVlcAudioTrackDialog() {
                 val labels = tracks.map { it.second }
                 netLog("VLC_UI audio tracks count=${tracks.size} current=$currentId ids=${tracks.joinToString { "${it.first}:${it.second}" }}")
                 android.app.AlertDialog.Builder(this)
-                    .setTitle("Audio track")
+                    .setTitle("Audio track / 音轨")
                     .setSingleChoiceItems(labels.toTypedArray(), currentIndex) { dialog, which ->
                         val selected = tracks[which]
-                        val accepted = engine.selectAudioTrack(selected.first)
-                        netLog("VLC_UI selected audio track id=${selected.first} name=${selected.second} accepted=$accepted")
-                        if (accepted) {
-                            dialog.dismiss()
-                            if (selected.second.contains("DTS", ignoreCase = true)) {
-                                Toast.makeText(this, "DTS passthrough active / DTS 直通播放", Toast.LENGTH_SHORT).show()
-                            } else {
-                                // Leaving DTS/DTS-HD: release LibVLC and resume the default ExoPlayer track.
-                                preferExoAfterLeavingDts = true
-                                Toast.makeText(this, "Switching to ExoPlayer / 切换到 ExoPlayer", Toast.LENGTH_SHORT).show()
-                                mainHandler.post { exoPlayer?.let { stopLibVlcHandoff(it) } }
+                        val wasPlaying = engine.isPlaying()
+                        val beforePosition = engine.currentTimeMs()
+                        dialog.dismiss()
+                        netLog("VLC_UI audio switch requested id=${selected.first} name=${selected.second} wasPlaying=$wasPlaying position=$beforePosition")
+                        // LibVLC's JNI track switch can block while the decoder/output is
+                        // reconfigured. Never run it on Android's main/UI thread.
+                        Thread({
+                            val accepted = engine.selectAudioTrack(selected.first)
+                            mainHandler.post {
+                                if (vlcEngine !== engine) return@post
+                                val actualId = engine.currentAudioTrackId()
+                                netLog("VLC_UI audio switch completed id=${selected.first} accepted=$accepted actual=$actualId position=${engine.currentTimeMs()} wasPlaying=$wasPlaying")
+                                if (!accepted) {
+                                    Toast.makeText(this, "音轨切换失败 / Audio track switch failed", Toast.LENGTH_LONG).show()
+                                } else {
+                                    mainHandler.postDelayed({
+                                        if (vlcEngine === engine) {
+                                            netLog("VLC_UI audio switch verify requested=${selected.first} actual=${engine.currentAudioTrackId()} playing=${engine.isPlaying()}")
+                                        }
+                                    }, 500L)
+                                }
                             }
-                        } else {
-                            Toast.makeText(this, "LibVLC could not switch this audio track", Toast.LENGTH_LONG).show()
-                        }
+                        }, "VLC-AudioTrack-Switch").start()
                     }
                     .setNegativeButton("Cancel", null)
                     .show()
@@ -195,7 +203,7 @@ dialog = """    private fun showVlcAudioTrackDialog() {
                 mainHandler.postDelayed({ loadTracks() }, 350L)
             } else {
                 netLog("VLC_UI audio tracks unavailable after 6s; started=${engine.hasStarted()} duration=${engine.durationMs()}")
-                Toast.makeText(this, "LibVLC audio tracks are not ready yet", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "音轨尚未就绪 / Audio tracks not ready", Toast.LENGTH_SHORT).show()
             }
         }
         loadTracks()
