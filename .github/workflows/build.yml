@@ -221,6 +221,9 @@ jobs:
       - name: Preserve full VOD playlists in watch history
         run: python3 .github/scripts/patch_history_playlist.py
 
+      - name: Add VOD poster banners to watch history
+        run: python3 .github/scripts/patch_history_banner.py
+
       - name: Export extracted Android source for player-adapter work
         run: |
           mkdir -p "$RUNNER_TEMP/cineplanet-source"

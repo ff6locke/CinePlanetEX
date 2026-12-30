@@ -48,6 +48,7 @@ jobs:
           python3 .github/scripts/patch_libvlc_controls.py
           python3 .github/scripts/patch_player_switch.py
           python3 .github/scripts/patch_history_playlist.py
+          python3 .github/scripts/patch_history_banner.py
 
       - name: Assemble complete source bundle
         shell: bash
