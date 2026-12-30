@@ -51,6 +51,7 @@ jobs:
           python3 .github/scripts/patch_history_banner.py
           python3 .github/scripts/patch_history_back.py
           python3 .github/scripts/patch_history_fongmi.py
+          python3 .github/scripts/patch_navigation_performance.py
 
       - name: Assemble complete source bundle
         shell: bash
