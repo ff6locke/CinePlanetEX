@@ -49,6 +49,7 @@ jobs:
           python3 .github/scripts/patch_player_switch.py
           python3 .github/scripts/patch_history_playlist.py
           python3 .github/scripts/patch_history_banner.py
+          python3 .github/scripts/patch_history_back.py
 
       - name: Assemble complete source bundle
         shell: bash
