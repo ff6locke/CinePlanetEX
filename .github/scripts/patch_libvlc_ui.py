@@ -50,11 +50,10 @@ replacement = """        // LibVLC is the playback engine; expose it through the
         mainHandler.post(spinnerGuard)
         playerView.useController = true
         playerView.setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-        playerView.showController()
+        // Never display controls or the CinePlanet HUD automatically on LibVLC handoff.
+        playerView.hideController()
         playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
-        netLog("DTS handoff to LibVLC through existing Media3 PlayerView pos=$pos direct=$useDirect")
-        // Briefly show the existing CinePlanet HUD, then hide it automatically.
-        showPlayerHudTemporarily(3500L, showEpisodes = false)"""
+        netLog("DTS handoff to LibVLC with controls hidden pos=$pos direct=$useDirect")"""
 s = s[:start] + replacement + s[end:]
 
 # Restore ExoPlayer as the PlayerView's actual player before releasing LibVLC.
