@@ -224,6 +224,9 @@ jobs:
       - name: Add VOD poster banners to watch history
         run: python3 .github/scripts/patch_history_banner.py
 
+      - name: Diagnose history destination return and icon markup
+        run: python3 .github/scripts/diagnose_history_back.py
+
       - name: Export extracted Android source for player-adapter work
         run: |
           mkdir -p "$RUNNER_TEMP/cineplanet-source"
