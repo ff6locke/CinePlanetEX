@@ -47,47 +47,43 @@ if old_audio in s:
 elif "Switching to ExoPlayer / 切换到 ExoPlayer" in s:
     raise SystemExit("Could not patch VLC audio selection so it keeps VLC active")
 
-ui_anchor = "        nativePlayerContainer.addView(centerSpeedText, speedLp)\n"
-if "playerSwitchButton = android.widget.TextView(this)" not in s:
-    if ui_anchor not in s:
-        raise SystemExit("Could not locate native player overlay for EXO/VLC switch button")
-    ui = '''        nativePlayerContainer.addView(centerSpeedText, speedLp)
-        val switchButton = android.widget.TextView(this).apply {
+# Put the selector in the existing bottom HUD, beside the episode and tunnel controls.
+# Do not add a floating button to the video surface.
+floating_anchor = "        nativePlayerContainer.addView(centerSpeedText, speedLp)\\n"
+if floating_anchor in s:
+    s = s.replace(floating_anchor, floating_anchor, 1)
+
+switch_anchor = "        val sourceSwitchBtn = TextView(this).apply {"
+if "val engineSwitchBtn = TextView(this)" not in s:
+    if switch_anchor not in s:
+        raise SystemExit("Could not locate bottom-HUD controls beside the tunnel switch")
+    switch_ui = '''        val engineSwitchBtn = TextView(this).apply {
             text = "PLAYER: " + selectedPlaybackEngine
-            setTextColor(android.graphics.Color.WHITE)
-            textSize = 12f
-            setPadding(
-                (12 * resources.displayMetrics.density).toInt(),
-                (8 * resources.displayMetrics.density).toInt(),
-                (12 * resources.displayMetrics.density).toInt(),
-                (8 * resources.displayMetrics.density).toInt()
-            )
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xCC17212B.toInt())
-                cornerRadius = 18 * resources.displayMetrics.density
-                setStroke((1 * resources.displayMetrics.density).toInt(), 0xFF00BCD4.toInt())
-            }
-            isClickable = true
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            setPadding(14, 8, 14, 8)
+            setBackgroundColor(Color.parseColor("#26FFFFFF"))
             isFocusable = true
             setOnClickListener {
                 val next = if (selectedPlaybackEngine == "EXO") "VLC" else "EXO"
                 selectPlaybackEngine(next)
             }
         }
-        playerSwitchButton = switchButton
-        nativePlayerContainer.addView(
-            switchButton,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                android.view.Gravity.TOP or android.view.Gravity.END
-            ).apply {
-                topMargin = (14 * resources.displayMetrics.density).toInt()
-                marginEnd = (14 * resources.displayMetrics.density).toInt()
-            }
-        )
+        playerSwitchButton = engineSwitchBtn
+
 '''
-    s = s.replace(ui_anchor, ui, 1)
+    s = s.replace(switch_anchor, switch_ui + switch_anchor, 1)
+
+episode_anchor = "        bottomHud.addView(epListToggleBtn)\\n"
+if "bottomHud.addView(engineSwitchBtn)" not in s:
+    if episode_anchor not in s:
+        raise SystemExit("Could not locate episode button position in bottom HUD")
+    s = s.replace(episode_anchor, episode_anchor + "        bottomHud.addView(View(this), LinearLayout.LayoutParams(8, 1))\\n        bottomHud.addView(engineSwitchBtn)\\n", 1)
+
+focus_old = "            refreshBtn, tunnelBtn, externalPlayerBtn"
+focus_new = "            refreshBtn, tunnelBtn, externalPlayerBtn, engineSwitchBtn"
+if focus_old in s:
+    s = s.replace(focus_old, focus_new, 1)
 
 method_anchor = "    private fun toggleNativePlayPause() {"
 if "private fun selectPlaybackEngine(engine: String)" not in s:
