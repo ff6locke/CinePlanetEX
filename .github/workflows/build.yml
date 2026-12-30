@@ -218,6 +218,9 @@ jobs:
       - name: Add EXO/VLC whole-session player switch
         run: python3 .github/scripts/patch_player_switch.py
 
+      - name: Preserve full VOD playlists in watch history
+        run: python3 .github/scripts/patch_history_playlist.py
+
       - name: Export extracted Android source for player-adapter work
         run: |
           mkdir -p "$RUNNER_TEMP/cineplanet-source"
