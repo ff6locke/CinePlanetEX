@@ -761,5 +761,122 @@ s = s.replace(
     1
 )
 
+
+
+# Store DTS selection in its own durable field. Generic Exo/LibVLC track callbacks
+# can update audioTrack later; they must never erase the fact that DTS was active.
+if "private fun saveDtsWatchHistoryTrack(" not in s:
+    dts_helper = """    private fun saveDtsWatchHistoryTrack(trackLabel: String) {
+        val key = currentVideoKey
+        if (key.isBlank() || trackLabel.isBlank() || currentPlayIsLive) return
+        try {
+            val prefs = getSharedPreferences("playback_history", MODE_PRIVATE)
+            val arr = org.json.JSONArray(prefs.getString("items", "[]") ?: "[]")
+            var found = false
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                if (obj.optString("key") == key) {
+                    obj.put("dtsAudioTrack", trackLabel)
+                    obj.put("audioTrack", trackLabel)
+                    obj.put("audioTrackUpdatedAt", System.currentTimeMillis())
+                    found = true
+                    break
+                }
+            }
+            if (!found && lastPlayUrl.isNotBlank()) {
+                val entry = org.json.JSONObject().apply {
+                    put("key", key)
+                    put("title", key)
+                    put("url", lastPlayUrl)
+                    put("source", historySource)
+                    put("site", historySite)
+                    put("headers", lastPlayHeaders)
+                    put("pos", activePositionMs())
+                    put("dur", activeDurationMs())
+                    put("ts", System.currentTimeMillis())
+                    put("dtsAudioTrack", trackLabel)
+                    put("audioTrack", trackLabel)
+                    put("audioTrackUpdatedAt", System.currentTimeMillis())
+                }
+                val next = org.json.JSONArray().put(entry)
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    if (obj.optString("key") != key && next.length() < 50) next.put(obj)
+                }
+                prefs.edit().putString("items", next.toString()).commit()
+                netLog("HISTORY DTS record created key=$key track=$trackLabel")
+                return
+            }
+            prefs.edit().putString("items", arr.toString()).commit()
+            netLog("HISTORY DTS field saved key=$key track=$trackLabel found=$found")
+        } catch (t: Throwable) {
+            netLog("HISTORY DTS save failed: " + t.javaClass.simpleName + ": " + t.message)
+        }
+    }
+
+"""
+    anchor = "    private fun recordWatchHistory(key: String, url: String, title: String, headersJson: String?, pos: Long, dur: Long) {"
+    if anchor not in s: raise SystemExit("DTS history helper insertion anchor missing")
+    s = s.replace(anchor, dts_helper + anchor, 1)
+
+# Preserve dtsAudioTrack when recordWatchHistory rebuilds an existing entry.
+if 'put("dtsAudioTrack", previousDtsAudioTrack)' not in s:
+    old = """            var previousAudioTrack = ""
+            for (i in 0 until arr.length()) {
+                val old = arr.optJSONObject(i) ?: continue
+                if (old.optString("key") == key) {
+                    previousAudioTrack = old.optString("audioTrack")
+                    break
+                }
+            }
+"""
+    new = """            var previousAudioTrack = ""
+            var previousDtsAudioTrack = ""
+            for (i in 0 until arr.length()) {
+                val old = arr.optJSONObject(i) ?: continue
+                if (old.optString("key") == key) {
+                    previousAudioTrack = old.optString("audioTrack")
+                    previousDtsAudioTrack = old.optString("dtsAudioTrack")
+                    break
+                }
+            }
+"""
+    if old in s:
+        s = s.replace(old, new, 1)
+        s = s.replace('if (previousAudioTrack.isNotBlank()) put("audioTrack", previousAudioTrack)',
+                      'if (previousAudioTrack.isNotBlank()) put("audioTrack", previousAudioTrack)\n                if (previousDtsAudioTrack.isNotBlank()) put("dtsAudioTrack", previousDtsAudioTrack)', 1)
+    else:
+        raise SystemExit("Could not patch recordWatchHistory to preserve DTS field")
+
+# Save the DTS-specific field at the exact moment selected DTS metadata is available.
+needle = "                    activeDtsHistoryLabel = historyDtsLabel\n                    updateWatchHistoryAudioTrack(historyDtsLabel)"
+if "saveDtsWatchHistoryTrack(historyDtsLabel)" not in s:
+    if needle not in s: raise SystemExit("DTS handoff save point missing")
+    s = s.replace(needle, needle + "\n                    saveDtsWatchHistoryTrack(historyDtsLabel)", 1)
+
+# Save from the explicit Exo audio-picker action as well, before Exo restarts.
+needle = """                        updateWatchHistoryAudioTrack(historyAudioLabel)
+                        netLog("HISTORY Exo audio track selected key=$currentVideoKey track=$historyAudioLabel")
+"""
+replacement = """                        updateWatchHistoryAudioTrack(historyAudioLabel)
+                        if ((fmt.sampleMimeType ?: "").startsWith("audio/vnd.dts")) {
+                            activeDtsHistoryLabel = historyAudioLabel
+                            saveDtsWatchHistoryTrack(historyAudioLabel)
+                        }
+                        netLog("HISTORY Exo audio track selected key=$currentVideoKey track=$historyAudioLabel")
+"""
+if "saveDtsWatchHistoryTrack(historyAudioLabel)" not in s:
+    if needle not in s: raise SystemExit("Exo audio-picker save point missing")
+    s = s.replace(needle, replacement, 1)
+
+# History cards prefer the dedicated DTS field, even if another callback later
+# changes the generic audioTrack field.
+if "const dtsAudioTrackText = String(item.dtsAudioTrack ||" not in html:
+    needle = '        const audioTrackText = String(item.audioTrack || "").trim();'
+    replacement = '        const dtsAudioTrackText = String(item.dtsAudioTrack || "").trim();\n        const audioTrackText = dtsAudioTrackText || String(item.audioTrack || "").trim();'
+    if needle not in html: raise SystemExit("History audio label display line missing")
+    html = html.replace(needle, replacement, 1)
+    assets.write_text(html, encoding="utf-8")
+
 main.write_text(s, encoding="utf-8")
 print("Routed native seek/remote/play controls to active engine, disabled VLC center spinner, and added delayed audio-track discovery.")
