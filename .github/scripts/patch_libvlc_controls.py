@@ -613,17 +613,12 @@ method = """    fun currentAudioTrackLabel(): String {
 if "fun currentAudioTrackLabel()" not in e:
     if method_anchor not in e: raise SystemExit("Could not find LibVLC current track method")
     e = e.replace(method_anchor, method + method_anchor, 1)
-select_anchor = """        android.util.Log.i("CinePlanetVLC", "VLC_AUDIO_SELECT id=$trackId before=$before accepted=$accepted after=$after")
-        return accepted
-"""
-select_new = """        android.util.Log.i("CinePlanetVLC", "VLC_AUDIO_SELECT id=$trackId before=$before accepted=$accepted after=$after")
-        if (accepted) reportCurrentAudioTrack()
-        return accepted
-"""
-if select_anchor in e:
-    e = e.replace(select_anchor, select_new, 1)
-elif "if (accepted) reportCurrentAudioTrack()" not in e:
-    raise SystemExit("Could not patch LibVLC explicit track selection callback")
+select_start = e.find("fun selectAudioTrack(")
+select_return = e.find("        return accepted\\n    }", select_start)
+if select_start < 0 or select_return < 0:
+    raise SystemExit("Could not locate LibVLC explicit track selection method")
+if "if (accepted) reportCurrentAudioTrack()" not in e[select_start:select_return]:
+    e = e[:select_return] + "        if (accepted) reportCurrentAudioTrack()\\n" + e[select_return:]
 engine.write_text(e, encoding="utf-8")
 
 vlc_assign = "        vlcEngine = eng\n"
