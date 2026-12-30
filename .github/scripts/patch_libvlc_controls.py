@@ -882,6 +882,11 @@ if "const dtsAudioTrackText = String(item.dtsAudioTrack ||" not in html:
     html = html.replace(needle, replacement, 1)
     assets.write_text(html, encoding="utf-8")
 
+# Keep the app's custom FongMi/OKTV HUD as the only control layer.
+# PlayerView.useController remains false; do not show a second Media3 controller.
+s = s.replace('        Toast.makeText(this, "DTS 使用 VLC 播放", Toast.LENGTH_SHORT).show()\\n', '')
+s = s.replace('        Toast.makeText(this, "DTS 使用 VLC 播放", Toast.LENGTH_SHORT).show()\n', '')
+
 main.write_text(s, encoding="utf-8")
 print("Routed native seek/remote/play controls to active engine, disabled VLC center spinner, and added delayed audio-track discovery.")
 
