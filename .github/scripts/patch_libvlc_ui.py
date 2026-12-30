@@ -146,5 +146,11 @@ hide_now = """        playerView.setControllerAutoShow(false)
 if "playerView.setControllerAutoShow(false)" not in s[body_at:body_at+500]:
     s = s[:body_at] + hide_now + s[body_at:]
 
+# CinePlanetEX uses its own FongMi/OKTV HUD for both playback engines.
+# Never re-enable Media3 PlayerView's built-in controller when VLC hands back to Exo,
+# otherwise a second Exo menu appears in sync with the custom HUD.
+s = s.replace("playerView.useController = true", "playerView.useController = false")
+s = s.replace("playerView.setControllerAutoShow(true)", "playerView.setControllerAutoShow(false)")
+
 main.write_text(s, encoding="utf-8")
 print("Integrated LibVLC adapter into the existing PlayerView; removed separate VLC controls.")
