@@ -227,6 +227,9 @@ jobs:
       - name: Restore full VOD destination after History playback and resize icon
         run: python3 .github/scripts/patch_history_back.py
 
+      - name: Use compact FongMi-style History cards
+        run: python3 .github/scripts/patch_history_fongmi.py
+
 
       - name: Export extracted Android source for player-adapter work
         run: |
