@@ -618,7 +618,7 @@ select_return = e.find("return accepted", select_start)
 if select_start < 0 or select_return < 0:
     raise SystemExit("Could not locate LibVLC explicit track selection method")
 if "if (accepted) reportCurrentAudioTrack()" not in e[select_start:select_return]:
-    e = e[:select_return] + "if (accepted) reportCurrentAudioTrack()\\n        " + e[select_return:]
+    e = e[:select_return] + "        if (accepted) reportCurrentAudioTrack()\n        " + e[select_return:]
 engine.write_text(e, encoding="utf-8")
 
 vlc_assign = "        vlcEngine = eng\n"
