@@ -49,9 +49,12 @@ replacement = """        // LibVLC is the playback engine; expose it through the
         vlcSpinnerViewGuard = spinnerGuard
         mainHandler.post(spinnerGuard)
         playerView.useController = true
+        // Prevent PlayerView from auto-opening its Exo/Media3 controller on VLC adapter
+        // READY/track-change events. Remote-key interaction can still show it on demand.
+        playerView.setControllerAutoShow(false)
         playerView.setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-        // Never display controls or the CinePlanet HUD automatically on LibVLC handoff.
         playerView.hideController()
+        mainHandler.postDelayed({ if (vlcEngine === eng) playerView.hideController() }, 300L)
         playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
         netLog("DTS handoff to LibVLC with controls hidden pos=$pos direct=$useDirect")"""
 s = s[:start] + replacement + s[end:]
@@ -70,6 +73,7 @@ restore = """        vlcSpinnerViewGuard?.let { mainHandler.removeCallbacks(it) 
         playerView.player = p
         vlcAdapter = null
         playerView.useController = true
+        playerView.setControllerAutoShow(true)
         playerView.setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
 """
 if "playerView.player = p" not in stop_block:
