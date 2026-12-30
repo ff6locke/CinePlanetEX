@@ -233,6 +233,9 @@ jobs:
       - name: Optimize Rocktek GX1 remote navigation response
         run: python3 .github/scripts/patch_navigation_performance.py
 
+      - name: Polish player menu, idle auto-hide and VLC audio labels
+        run: python3 .github/scripts/patch_player_menu_polish.py
+
 
       - name: Export extracted Android source for player-adapter work
         run: |
