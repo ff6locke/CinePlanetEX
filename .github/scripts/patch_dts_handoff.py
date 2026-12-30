@@ -194,7 +194,7 @@ new_open_controls = '''        // Keep the original ExoPlayer/Media3 GUI, but se
         playerView.player = adapter
         playerView.useController = true
         playerView.setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_NEVER)
-        playerView.showController()
+        playerView.hideController()
         vlcProgressRunnable?.let { vlcProgressHandler.removeCallbacks(it) }
         val vlcClock = object : Runnable {
             override fun run() {
@@ -389,7 +389,7 @@ if "private fun showVlcControls(" not in text:
         "    private fun showTrackSelectorDialog(trackType: Int, dialogTitle: String) {\n        if (vlcEngine != null && trackType == C.TRACK_TYPE_AUDIO) { showVlcAudioTrackDialog(); return }",
         1
     )
-    text = text.replace("        playerView.showController()", "        playerView.useController = true\n        playerView.showController()", 1)
+    # Do not force the Media3 controller visible during LibVLC handoff.
     clock_start = text.find("val vlcClock")
     clock_anchor = "                    if (duration > 0L) {"
     clock_pos = text.find(clock_anchor, clock_start)
