@@ -1,0 +1,78 @@
+name: Package complete CinePlanetEX source
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "CinePlanetEX.zip"
+      - ".github/scripts/**"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+jobs:
+  source-bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project and apply source patches
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/CinePlanetEX_extracted"
+          unzip -q CinePlanetEX.zip -d "$RUNNER_TEMP/CinePlanetEX_extracted"
+          FOUND_SETTINGS="$(find "$RUNNER_TEMP/CinePlanetEX_extracted" -maxdepth 5 \\( -name settings.gradle -o -name settings.gradle.kts \\) | head -n 1)"
+          if [ -n "$FOUND_SETTINGS" ]; then
+            GRADLE_DIR="$(dirname "$FOUND_SETTINGS")"
+          else
+            FOUND_APP_GRADLE="$(find "$RUNNER_TEMP/CinePlanetEX_extracted" -maxdepth 5 -path "*/app/build.gradle*" | head -n 1)"
+            if [ -n "$FOUND_APP_GRADLE" ]; then
+              GRADLE_DIR="$(dirname "$(dirname "$FOUND_APP_GRADLE")")"
+            else
+              GRADLE_DIR="$RUNNER_TEMP/CinePlanetEX_extracted"
+            fi
+          fi
+          echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
+          echo "PROJECT_ROOT=$GRADLE_DIR" >> "$GITHUB_ENV"
+
+      - name: Apply CinePlanetEX source patches
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/patch_dts_handoff.py
+          python3 .github/scripts/patch_dts_engine.py
+          python3 .github/scripts/patch_libvlc_adapter.py
+          python3 .github/scripts/patch_libvlc_ui.py
+          python3 .github/scripts/patch_libvlc_controls.py
+          python3 .github/scripts/patch_player_switch.py
+
+      - name: Assemble complete source bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUNDLE="$RUNNER_TEMP/CinePlanetEX-complete-source"
+          mkdir -p "$BUNDLE/repository" "$BUNDLE/patched-android-project"
+          cp -a .github "$BUNDLE/repository/"
+          cp -a CinePlanetEX.zip "$BUNDLE/repository/"
+          cp -a "$GRADLE_DIR/." "$BUNDLE/patched-android-project/"
+          cat > "$BUNDLE/README-SOURCE-BUNDLE.txt" <<'EOF'
+          CinePlanetEX complete source bundle
+
+          repository/: original Android project archive, all patch/diagnostic scripts, and GitHub Actions workflows.
+          patched-android-project/: extracted Android project after all current patch scripts were applied.
+
+          The bundle excludes signing secrets, release keystores, and GitHub credentials.
+          EOF
+          printf '%s\\n' "$GITHUB_SHA" > "$BUNDLE/COMMIT_SHA.txt"
+          cd "$RUNNER_TEMP"
+          zip -qr CinePlanetEX-complete-source.zip CinePlanetEX-complete-source
+          test -s CinePlanetEX-complete-source.zip
+
+      - name: Upload complete source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: CinePlanetEX-complete-source
+          path: ${{ runner.temp }}/CinePlanetEX-complete-source.zip
+          if-no-files-found: error
+          retention-days: 90
