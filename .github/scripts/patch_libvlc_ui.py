@@ -124,9 +124,7 @@ if "private fun showVlcControls(" in s or "vlcSeekBar" in s or "vlcClockLabel" i
     raise SystemExit("Old separate VLC controls were not fully removed")
 # Remove DTS/VLC playback confirmation toasts from the generated activity.
 s = re.sub(
-    r'(?m)^\\s*Toast\\.makeText\\([^\\n]*(?:DTS|VLC)[^\\n]*\\)\\.show\\(\\)\\s*
-print("Integrated LibVLC adapter into the existing PlayerView; removed separate VLC controls.")
-,
+    r'(?m)^\s*Toast\.makeText\([^\n]*(?:DTS|VLC)[^\n]*\)\.show\(\)\s*$',
     '',
     s,
 )
@@ -135,7 +133,7 @@ start_method = "    private fun startLibVlcHandoff(p: ExoPlayer) {"
 start_at = s.find(start_method)
 if start_at < 0:
     raise SystemExit("Could not locate startLibVlcHandoff to hide the interface immediately")
-body_at = s.find("\\n", start_at) + 1
+body_at = s.find("\n", start_at) + 1
 hide_now = """        playerView.setControllerAutoShow(false)
         playerView.hideController()
         playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_buffering)?.visibility = View.GONE
