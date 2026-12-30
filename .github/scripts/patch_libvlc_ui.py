@@ -38,6 +38,10 @@ replacement = """        // LibVLC is the playback engine; expose it through the
         val spinnerGuard = object : Runnable {
             override fun run() {
                 if (vlcEngine != null) {
+                    // Suppress controller pop-ups as well as the Media3 buffering view
+                    // for the entire time LibVLC owns this VOD session.
+                    playerView.setControllerAutoShow(false)
+                    playerView.hideController()
                     val spinner = playerView.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_buffering)
                     spinner?.visibility = View.GONE
                     spinner?.alpha = 0f
@@ -73,7 +77,8 @@ restore = """        vlcSpinnerViewGuard?.let { mainHandler.removeCallbacks(it) 
         playerView.player = p
         vlcAdapter = null
         playerView.useController = true
-        playerView.setControllerAutoShow(true)
+        playerView.setControllerAutoShow(false)
+        playerView.hideController()
         playerView.setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
 """
 if "playerView.player = p" not in stop_block:
