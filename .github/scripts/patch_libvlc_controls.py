@@ -180,7 +180,7 @@ dialog = """    private fun showVlcAudioTrackDialog() {
                         // LibVLC's JNI track switch can block while the decoder/output is
                         // reconfigured. Never run it on Android's main/UI thread.
                         Thread({
-                            val accepted = engine.selectAudioTrack(selected.first)
+                            val accepted = engine.selectAudioTrack(selected.first, selected.second)
                             mainHandler.post {
                                 if (vlcEngine !== engine) return@post
                                 val actualId = engine.currentAudioTrackId()
