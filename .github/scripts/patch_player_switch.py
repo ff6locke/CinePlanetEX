@@ -58,7 +58,7 @@ if "val engineSwitchBtn = TextView(this)" not in s:
     if switch_anchor not in s:
         raise SystemExit("Could not locate bottom-HUD controls beside the tunnel switch")
     switch_ui = '''        val engineSwitchBtn = TextView(this).apply {
-            text = "PLAYER: " + selectedPlaybackEngine
+            text = selectedPlaybackEngine
             setTextColor(Color.WHITE)
             textSize = 13f
             setPadding(14, 8, 14, 8)
@@ -90,19 +90,14 @@ if "private fun selectPlaybackEngine(engine: String)" not in s:
     method = '''    private fun selectPlaybackEngine(engine: String) {
         val next = if (engine.equals("VLC", ignoreCase = true)) "VLC" else "EXO"
         val p = exoPlayer
-        if (p == null) {
-            Toast.makeText(this, "Player is not ready / 播放器尚未就绪", Toast.LENGTH_SHORT).show()
-            return
-        }
+        if (p == null) return
         selectedPlaybackEngine = next
-        playerSwitchButton?.text = "PLAYER: " + next
+        playerSwitchButton?.text = next
         netLog("PLAYER_SWITCH selected=" + next + " position=" + activePositionMs())
         if (next == "VLC") {
             if (vlcEngine == null && !vlcStarting) startLibVlcHandoff(p)
-            Toast.makeText(this, "VLC selected for this VOD / 本视频使用 VLC", Toast.LENGTH_SHORT).show()
         } else {
             if (vlcEngine != null) stopLibVlcHandoff(p)
-            Toast.makeText(this, "EXO selected for this VOD / 本视频使用 EXO", Toast.LENGTH_SHORT).show()
         }
         showPlayerHudTemporarily(2500L)
     }
