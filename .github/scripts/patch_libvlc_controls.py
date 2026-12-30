@@ -889,10 +889,10 @@ if "private var lastVlcHistoryPositionSaveAtMs" not in s:
     marker = "    private var currentVideoKey: String = \"\""
     if marker not in s:
         raise SystemExit("History position field anchor not found")
-    s = s.replace(marker, marker + "\\n    private var lastVlcHistoryPositionSaveAtMs: Long = 0L", 1)
+    s = s.replace(marker, marker + "\n    private var lastVlcHistoryPositionSaveAtMs: Long = 0L", 1)
 
 start = s.find("    private fun saveCurrentPlaybackPosition() {")
-end = s.find("\\n    private var isUserSeeking", start)
+end = s.find("\n    private var isUserSeeking", start)
 if start < 0 or end < 0:
     raise SystemExit("saveCurrentPlaybackPosition function anchors not found")
 replacement = """    private fun saveCurrentPlaybackPosition() {
