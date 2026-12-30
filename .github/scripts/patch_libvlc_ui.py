@@ -91,6 +91,27 @@ needle = "        vlcEngine = null\n        vlcLayout?.visibility = View.GONE\n"
 if needle in s:
     s = s.replace(needle, "        vlcEngine = null\n        vlcAdapter = null\n        try { exoPlayer?.let { playerView.player = it } } catch (_: Throwable) {}\n        vlcLayout?.visibility = View.GONE\n", 1)
 
+# Disable automatic controller pop-ups for every VOD, not only during the LibVLC handoff.
+# This keeps the normal Media3/Exo controller closed on initial load and audio-track changes.
+# Explicit remote-key interaction can still reveal the controller.
+transition_anchor = "override fun onMediaItemTransition"
+transition_pos = s.find(transition_anchor)
+if transition_pos >= 0:
+    body_pos = s.find("{", transition_pos)
+    if body_pos < 0:
+        raise SystemExit("Could not locate onMediaItemTransition body")
+    guard = """
+                    playerView.setControllerAutoShow(false)
+                    playerView.hideController()
+                    playerView.postDelayed({ playerView.hideController() }, 350L)
+"""
+    if "setControllerAutoShow(false)" not in s[body_pos:body_pos+500]:
+        s = s[:body_pos+1] + guard + s[body_pos+1:]
+
+# Keep automatic controller display disabled when returning from LibVLC to ExoPlayer.
+s = s.replace("        playerView.setControllerAutoShow(true)\\n", "        playerView.setControllerAutoShow(false)\\n")
+s = s.replace("        playerView.setControllerAutoShow(true)\n", "        playerView.setControllerAutoShow(false)\n")
+
 # The old panel is deliberately disabled; keep a no-op cleanup method for existing call sites.
 s = re.sub(
     r"    private var vlcControlsView: android\.view\.View\? = null\n    private var vlcSeekBar: android\.widget\.SeekBar\? = null\n    private var vlcClockLabel: android\.widget\.TextView\? = null\n\n    private fun showVlcControls\(engine: com\.cineplanetex\.oktv\.playback\.CinePlanetLibVlcEngine\) \{.*?\n    private fun hideVlcControls\(\) \{.*?\n    \}\n",
