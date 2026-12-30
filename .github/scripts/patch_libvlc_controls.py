@@ -880,3 +880,70 @@ if "const dtsAudioTrackText = String(item.dtsAudioTrack ||" not in html:
 
 main.write_text(s, encoding="utf-8")
 print("Routed native seek/remote/play controls to active engine, disabled VLC center spinner, and added delayed audio-track discovery.")
+
+
+# Keep VOD resume/history position synchronized while LibVLC owns DTS playback.
+# The existing save routine used only ExoPlayer.currentPosition, which is frozen
+# at the handoff position after ExoPlayer is stopped.
+if "private var lastVlcHistoryPositionSaveAtMs" not in s:
+    marker = "    private var currentVideoKey: String = \"\""
+    if marker not in s:
+        raise SystemExit("History position field anchor not found")
+    s = s.replace(marker, marker + "\\n    private var lastVlcHistoryPositionSaveAtMs: Long = 0L", 1)
+
+start = s.find("    private fun saveCurrentPlaybackPosition() {")
+end = s.find("\\n    private var isUserSeeking", start)
+if start < 0 or end < 0:
+    raise SystemExit("saveCurrentPlaybackPosition function anchors not found")
+replacement = """    private fun saveCurrentPlaybackPosition() {
+        val key = currentVideoKey
+        if (key.isBlank() || currentPlayIsLive) return
+        // During DTS handoff ExoPlayer is deliberately stopped. Read progress
+        // from LibVLC instead of its stale pre-handoff position.
+        val vlc = vlcEngine
+        val pos = (vlc?.currentTimeMs() ?: exoPlayer?.currentPosition ?: 0L).coerceAtLeast(0L)
+        val dur = (vlc?.durationMs() ?: exoPlayer?.duration ?: 0L).coerceAtLeast(0L)
+        if (pos > 5000L && (dur <= 0L || pos < dur - 10000L)) {
+            val prefs = getSharedPreferences("playback_pos", MODE_PRIVATE)
+            prefs.edit().putLong(key, pos).commit()
+            try {
+                val hPrefs = getSharedPreferences("playback_history", MODE_PRIVATE)
+                val arr = org.json.JSONArray(hPrefs.getString("items", "[]") ?: "[]")
+                var found = false
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    if (obj.optString("key") == key) {
+                        obj.put("pos", pos)
+                        if (dur > 0L) obj.put("dur", dur)
+                        obj.put("ts", System.currentTimeMillis())
+                        found = true
+                        break
+                    }
+                }
+                if (found) hPrefs.edit().putString("items", arr.toString()).commit()
+                netLog("HISTORY position saved engine=" + (if (vlc != null) "LibVLC" else "ExoPlayer") + " key=$key pos=$pos dur=$dur found=$found")
+            } catch (t: Throwable) {
+                netLog("HISTORY position save failed: " + t.javaClass.simpleName + ": " + t.message)
+            }
+        } else if (dur > 0L && pos >= dur - 10000L) {
+            getSharedPreferences("playback_pos", MODE_PRIVATE).edit().remove(key).commit()
+        }
+    }
+"""
+s = s[:start] + replacement + s[end:]
+
+# The existing UI ticker runs every 500 ms; persist LibVLC progress every 5 seconds.
+ticker_anchor = """                    val pos = activePositionMs()
+                    if (dur > 0L && !isUserSeeking) {"""
+ticker_replacement = """                    val pos = activePositionMs()
+                    if (vlcEngine != null && android.os.SystemClock.uptimeMillis() - lastVlcHistoryPositionSaveAtMs >= 5000L) {
+                        lastVlcHistoryPositionSaveAtMs = android.os.SystemClock.uptimeMillis()
+                        saveCurrentPlaybackPosition()
+                    }
+                    if (dur > 0L && !isUserSeeking) {"""
+if "lastVlcHistoryPositionSaveAtMs >= 5000L" not in s:
+    if ticker_anchor not in s:
+        raise SystemExit("Progress ticker history-save anchor not found")
+    s = s.replace(ticker_anchor, ticker_replacement, 1)
+
+print("Patched VOD history/resume progress to persist active LibVLC position and duration every 5 seconds")
