@@ -74,11 +74,11 @@ if "val engineSwitchBtn = TextView(this)" not in s:
 '''
     s = s.replace(switch_anchor, switch_ui + switch_anchor, 1)
 
-tunnel_anchor = "        bottomHud.addView(tunnelBtn)\\n"
+tunnel_anchor = "        bottomHud.addView(tunnelBtn)\n"
 if "bottomHud.addView(engineSwitchBtn)" not in s:
     if tunnel_anchor not in s:
         raise SystemExit("Could not locate tunnel button position in bottom HUD")
-    s = s.replace(tunnel_anchor, "        bottomHud.addView(engineSwitchBtn)\\n        bottomHud.addView(View(this), LinearLayout.LayoutParams(8, 1))\\n" + tunnel_anchor, 1)
+    s = s.replace(tunnel_anchor, "        bottomHud.addView(engineSwitchBtn)\n        bottomHud.addView(View(this), LinearLayout.LayoutParams(8, 1))\n" + tunnel_anchor, 1)
 
 focus_old = "            refreshBtn, tunnelBtn, externalPlayerBtn"
 focus_new = "            refreshBtn, tunnelBtn, externalPlayerBtn, engineSwitchBtn"
