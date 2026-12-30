@@ -489,19 +489,18 @@ elif "var previousAudioTrack = \"\"" not in s:
     raise SystemExit("Could not preserve prior audio track when updating history")
 
 # Save the selected codec/channel label as soon as the user chooses a VLC track.
-selection_anchor = """                        val accepted = engine.selectAudioTrack(selected.first)
-                        netLog("VLC_UI selected audio track id=${selected.first} name=${selected.second} accepted=$accepted")
-                        if (accepted) {
+# Save the selected VLC codec/channel label after the asynchronous track switch succeeds.
+vlc_success_anchor = """                                } else {
+                                    mainHandler.postDelayed({
 """
-selection_new = """                        val accepted = engine.selectAudioTrack(selected.first)
-                        netLog("VLC_UI selected audio track id=${selected.first} name=${selected.second} accepted=$accepted")
-                        if (accepted) {
-                            updateWatchHistoryAudioTrack(selected.second)
+vlc_success_new = """                                } else {
+                                    updateWatchHistoryAudioTrack(selected.second)
+                                    mainHandler.postDelayed({
 """
-if selection_anchor in s:
-    s = s.replace(selection_anchor, selection_new, 1)
+if vlc_success_anchor in s:
+    s = s.replace(vlc_success_anchor, vlc_success_new, 1)
 elif "updateWatchHistoryAudioTrack(selected.second)" not in s:
-    raise SystemExit("Could not find LibVLC audio selection callback")
+    raise SystemExit("Could not find async LibVLC audio-track success branch")
 
 # ExoPlayer's audio-track picker is the path that initially selects DTS.
 # Persist the selected Exo track here before onTracksChanged hands playback to LibVLC.
