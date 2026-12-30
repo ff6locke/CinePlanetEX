@@ -232,6 +232,35 @@ jobs:
           path: ${{ runner.temp }}/cineplanet-android-source.zip
           if-no-files-found: error
           retention-days: 3
+
+      - name: Package complete repository and patched Android source
+        run: |
+          BUNDLE_ROOT="$RUNNER_TEMP/CinePlanetEX-complete-source"
+          mkdir -p "$BUNDLE_ROOT/repository" "$BUNDLE_ROOT/patched-android-source"
+          cp -a .github "$BUNDLE_ROOT/repository/"
+          cp -a CinePlanetEX.zip "$BUNDLE_ROOT/repository/"
+          cp -a "$RUNNER_TEMP/cineplanet-source/." "$BUNDLE_ROOT/patched-android-source/"
+          cat > "$BUNDLE_ROOT/README-SOURCE-BUNDLE.txt" <<'EOF'
+          CinePlanetEX complete source bundle
+
+          repository/: original project archive plus all GitHub Actions workflows and patch/diagnostic scripts.
+          patched-android-source/: Android source exported after the build workflow applied the scripts.
+
+          This bundle corresponds to the workflow commit recorded in the build metadata.
+          It does not contain signing secrets, release keystores, or GitHub repository credentials.
+          EOF
+          printf '%s\n' "$GITHUB_SHA" > "$BUNDLE_ROOT/COMMIT_SHA.txt"
+          cd "$RUNNER_TEMP"
+          zip -qr CinePlanetEX-complete-source.zip CinePlanetEX-complete-source
+          test -s "$RUNNER_TEMP/CinePlanetEX-complete-source.zip"
+
+      - name: Upload complete source bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: CinePlanetEX-complete-source
+          path: ${{ runner.temp }}/CinePlanetEX-complete-source.zip
+          if-no-files-found: error
+          retention-days: 90
       - name: Backup existing libokpro.so from extracted zip
         run: |
           mkdir -p "$RUNNER_TEMP/okpro-backup/arm64-v8a" "$RUNNER_TEMP/okpro-backup/armeabi-v7a"
