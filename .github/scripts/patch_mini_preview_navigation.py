@@ -5,6 +5,13 @@ root = Path(os.environ["PROJECT_ROOT"])
 main = root / "app/src/main/java/com/cineplanetex/oktv/MainActivity.kt"
 s = main.read_text(encoding="utf-8")
 
+# The mini-preview focus policy uses ViewGroup constants.
+if "import android.view.ViewGroup" not in s:
+    if "import android.view.View\n" in s:
+        s = s.replace("import android.view.View\n", "import android.view.View\nimport android.view.ViewGroup\n", 1)
+    else:
+        s = s.replace("import android.view.", "import android.view.ViewGroup\nimport android.view.", 1)
+
 # Mini-preview should never display playback controls or consume page navigation.
 old = '''    private val hideHudRunnable = Runnable {
         if (::nativePlayerContainer.isInitialized && nativePlayerContainer.visibility == View.VISIBLE) {'''
