@@ -932,11 +932,11 @@ replacement = """    private fun saveCurrentPlaybackPosition() {
 """
 s = s[:start] + replacement + s[end:]
 
-# The existing UI ticker runs every 500 ms; persist LibVLC progress every 5 seconds.
+# The existing UI ticker runs every 500 ms; persist LibVLC progress every 1 second.
 ticker_anchor = """                    val pos = activePositionMs()
                     if (dur > 0L && !isUserSeeking) {"""
 ticker_replacement = """                    val pos = activePositionMs()
-                    if (vlcEngine != null && android.os.SystemClock.uptimeMillis() - lastVlcHistoryPositionSaveAtMs >= 5000L) {
+                    if (vlcEngine != null && android.os.SystemClock.uptimeMillis() - lastVlcHistoryPositionSaveAtMs >= 1000L) {
                         lastVlcHistoryPositionSaveAtMs = android.os.SystemClock.uptimeMillis()
                         saveCurrentPlaybackPosition()
                     }
@@ -946,4 +946,4 @@ if "lastVlcHistoryPositionSaveAtMs >= 5000L" not in s:
         raise SystemExit("Progress ticker history-save anchor not found")
     s = s.replace(ticker_anchor, ticker_replacement, 1)
 
-print("Patched VOD history/resume progress to persist active LibVLC position and duration every 5 seconds")
+print("Patched VOD history/resume progress to persist active LibVLC position and duration every 1 second")
