@@ -947,3 +947,6 @@ if "lastVlcHistoryPositionSaveAtMs >= 5000L" not in s:
     s = s.replace(ticker_anchor, ticker_replacement, 1)
 
 print("Patched VOD history/resume progress to persist active LibVLC position and duration every 1 second")
+
+# Write MainActivity after all history-progress modifications above.
+main.write_text(s, encoding="utf-8")
