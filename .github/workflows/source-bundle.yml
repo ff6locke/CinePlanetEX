@@ -42,6 +42,7 @@ jobs:
           set -euo pipefail
           python3 .github/scripts/patch_dts_handoff.py
           python3 .github/scripts/patch_dts_engine.py
+          python3 .github/scripts/patch_libvlc_hls_relay.py
           python3 .github/scripts/patch_libvlc_adapter.py
           python3 .github/scripts/patch_libvlc_ui.py
           python3 .github/scripts/patch_libvlc_controls.py
