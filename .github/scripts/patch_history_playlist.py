@@ -65,6 +65,25 @@ if fallback_anchor not in h:
     raise SystemExit("Could not find history single-URL fallback insertion point")
 h = h.replace(fallback_anchor, fallback_replacement, 1)
 
+# Prefer the VOD snapshot that contains this exact episode URL before matching by title.
+old_match = '''          let matchedVod = VOD_DATA.find(v => v && (norm(v.title) === norm(rawTitle) || norm(v.title) === norm(baseTitle) || (Array.isArray(v.episodes) && v.episodes.some(ep => ep && ep.url === item.url))));'''
+new_match = '''          const hasHistoryEpisode = (v) => Array.isArray(v?.episodes) &&
+            v.episodes.some(ep => ep && String(ep.url || "") === String(item.url || ""));
+          let matchedVod = VOD_DATA.find(v => hasHistoryEpisode(v)) ||
+            VOD_DATA.find(v => v && (norm(v.title) === norm(rawTitle) || norm(v.title) === norm(baseTitle)));'''
+if old_match not in h:
+    raise SystemExit("Could not find VOD history matching expression")
+h = h.replace(old_match, new_match, 1)
+
+old_snapshot = '''              matchedVod = vodMap[rawTitle] || vodMap[baseTitle] || Object.values(vodMap).find(v => v && (norm(v.title) === norm(baseTitle) || (Array.isArray(v.episodes) && v.episodes.some(ep => ep && ep.url === item.url)))) || null;'''
+new_snapshot = '''              const snapshots = Object.values(vodMap);
+              matchedVod = snapshots.find(v => hasHistoryEpisode(v)) ||
+                vodMap[rawTitle] || vodMap[baseTitle] ||
+                snapshots.find(v => v && norm(v.title) === norm(baseTitle)) || null;'''
+if old_snapshot not in h:
+    raise SystemExit("Could not find saved VOD snapshot matching expression")
+h = h.replace(old_snapshot, new_snapshot, 1)
+
 main.write_text(s, encoding="utf-8")
 html.write_text(h, encoding="utf-8")
 print("Saved complete VOD episode playlists in watch history and restored them on history fallback.")
