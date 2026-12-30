@@ -165,7 +165,7 @@ class CinePlanetHeaderRelay(private val log: (String) -> Unit = {}) {
     }
 
     private fun rewritePlaylist(source: String, baseUrl: String, port: Int): String {
-        val uriAttribute = Regex("""(?i)URI=(["'])(.*?)\\1""")
+        val uriAttribute = Regex("""(?i)URI=(["'])(.*?)\1""")
         return source.lineSequence().joinToString("\n") { original ->
             var line = original
             line = uriAttribute.replace(line) { match ->
