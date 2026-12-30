@@ -230,6 +230,9 @@ jobs:
       - name: Use compact FongMi-style History cards
         run: python3 .github/scripts/patch_history_fongmi.py
 
+      - name: Optimize Rocktek GX1 remote navigation response
+        run: python3 .github/scripts/patch_navigation_performance.py
+
 
       - name: Export extracted Android source for player-adapter work
         run: |
