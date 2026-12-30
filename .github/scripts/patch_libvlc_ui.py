@@ -52,7 +52,7 @@ replacement = """        // LibVLC is the playback engine; expose it through the
         }
         vlcSpinnerViewGuard = spinnerGuard
         mainHandler.post(spinnerGuard)
-        playerView.useController = true
+        playerView.useController = false
         // Prevent PlayerView from auto-opening its Exo/Media3 controller on VLC adapter
         // READY/track-change events. Remote-key interaction can still show it on demand.
         playerView.setControllerAutoShow(false)
@@ -76,7 +76,7 @@ restore = """        vlcSpinnerViewGuard?.let { mainHandler.removeCallbacks(it) 
         hideVlcControls()
         playerView.player = p
         vlcAdapter = null
-        playerView.useController = true
+        playerView.useController = false
         playerView.setControllerAutoShow(false)
         playerView.hideController()
         playerView.setShowBuffering(androidx.media3.ui.PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
@@ -90,7 +90,7 @@ if "playerView.player = p" not in stop_block:
     s = s[:stop_start] + stop_block + s[stop_end:]
 
 # On return from VLC, restore the original ExoPlayer to PlayerView before releasing the adapter.
-s = s.replace("        hideVlcControls()\n        playerView.useController = true\n", "        hideVlcControls()\n        playerView.player = p\n        vlcAdapter = null\n        playerView.useController = true\n", 1)
+s = s.replace("        hideVlcControls()\n        playerView.useController = false\n", "        hideVlcControls()\n        playerView.player = p\n        vlcAdapter = null\n        playerView.useController = false\n", 1)
 # Release path (activity teardown) restores the current ExoPlayer reference when available.
 needle = "        vlcEngine = null\n        vlcLayout?.visibility = View.GONE\n"
 if needle in s:
