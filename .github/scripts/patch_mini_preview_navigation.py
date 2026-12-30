@@ -91,6 +91,8 @@ new = '''        miniPreviewActive = true
         topLeftSpeedText?.visibility = View.GONE
         centerSpeedText?.visibility = View.GONE
         if (::centerOsdBadge.isInitialized) centerOsdBadge.visibility = View.GONE
+        nativePlayerContainer.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        nativePlayerContainer.isFocusable = true
         nativePlayerContainer.clearFocus()
         webView.isFocusable = true
         webView.isFocusableInTouchMode = true
@@ -132,29 +134,41 @@ needle = '''    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
 replacement = '''    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val code = event.keyCode
         if (miniPreviewActive) {
-            if (nativePlayerContainer.hasFocus()) {
-                if (event.action == KeyEvent.ACTION_DOWN &&
-                    (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER ||
-                     code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_SELECT)) {
-                    restoreFullscreenFromMini()
+            if (event.action == KeyEvent.ACTION_DOWN &&
+                (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER ||
+                 code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_SELECT) &&
+                nativePlayerContainer.hasFocus()) {
+                restoreFullscreenFromMini()
+                return true
+            }
+            if (event.action == KeyEvent.ACTION_DOWN &&
+                (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT ||
+                 code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) {
+                val direction = when (code) {
+                    KeyEvent.KEYCODE_DPAD_LEFT -> View.FOCUS_LEFT
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> View.FOCUS_RIGHT
+                    KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP
+                    else -> View.FOCUS_DOWN
+                }
+                val focused = currentFocus ?: webView
+                val next = focused.focusSearch(direction)
+                if (next != null && next !== focused && next.isFocusable) {
+                    next.requestFocus()
                     return true
                 }
-                if (event.action == KeyEvent.ACTION_DOWN &&
-                    (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT ||
-                     code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) {
-                    val direction = when (code) {
-                        KeyEvent.KEYCODE_DPAD_LEFT -> View.FOCUS_LEFT
-                        KeyEvent.KEYCODE_DPAD_RIGHT -> View.FOCUS_RIGHT
-                        KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP
-                        else -> View.FOCUS_DOWN
-                    }
-                    val next = nativePlayerContainer.focusSearch(direction)
-                    if (next != null && next !== nativePlayerContainer) next.requestFocus()
-                    else webView.requestFocus()
+                // WebView often consumes DPAD internally. Provide an explicit route
+                // to the bottom-right mini-player from the VOD page.
+                if (!nativePlayerContainer.hasFocus() &&
+                    (direction == View.FOCUS_RIGHT || direction == View.FOCUS_DOWN)) {
+                    nativePlayerContainer.requestFocus()
+                    return true
+                }
+                if (nativePlayerContainer.hasFocus()) {
+                    webView.requestFocus()
                     return true
                 }
             }
-            // In mini mode all other keys belong to the VOD page, not the player.
+            // Other keys remain available to the VOD page.
             return super.dispatchKeyEvent(event)
         }
         if (liveFsActive && event.action == KeyEvent.ACTION_DOWN) {'''
