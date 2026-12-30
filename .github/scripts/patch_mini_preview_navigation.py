@@ -135,8 +135,7 @@ replacement = '''    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
             if (nativePlayerContainer.hasFocus()) {
                 if (event.action == KeyEvent.ACTION_DOWN &&
                     (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER ||
-                     code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_SELECT ||
-                     code == KeyEvent.KEYCODE_MOUSE)) {
+                     code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_SELECT)) {
                     restoreFullscreenFromMini()
                     return true
                 }
