@@ -4,8 +4,13 @@ root=Path(os.environ.get("GRADLE_DIR") or os.environ["PROJECT_ROOT"])
 p=root/"app/src/main/java/com/cineplanetex/oktv/MainActivity.kt"
 s=p.read_text(encoding="utf-8")
 a=s.find("    private fun navigatePlayerHudFocus(keyCode: Int): Boolean {")
-b=s.find("\n    private fun showPlayerHudTemporarily(",a)
-if a<0 or b<0: raise SystemExit("D-pad helper not found")
+if a < 0:
+    a=s.find("    private fun showPlayerHudTemporarily(")
+    if a < 0: raise SystemExit("Could not locate player HUD insertion point")
+    b=a
+else:
+    b=s.find("\n    private fun showPlayerHudTemporarily(",a)
+    if b < 0: raise SystemExit("Could not locate end of existing D-pad helper")
 new=r'''    private fun playerHudFocusableTargets(): List<View> {
         val result = mutableListOf<View>()
         fun visit(v: View) {
