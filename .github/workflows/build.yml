@@ -16,6 +16,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  workflow-diagnostics:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report build workflow context
+        run: |
+          echo "Build workflow preflight started."
+          echo "Commit: ${GITHUB_SHA}"
+          echo "Run: ${GITHUB_RUN_NUMBER}"
+          echo "Runner: ${RUNNER_OS}"
+          echo "This job confirms GitHub scheduled executable jobs for this workflow."
+
   build-ffmpeg-extension:
     runs-on: ubuntu-latest
     timeout-minutes: 45
