@@ -267,6 +267,9 @@ jobs:
       - name: Enable Dolby Vision first with compatible HDR10/HLG fallback
         run: python3 .github/scripts/patch_dolby_vision.py
 
+      - name: Prevent remote HLS.js from blocking startup rendering
+        run: python3 .github/scripts/patch_startup_render.py
+
       - name: Export extracted Android source for player-adapter work
         run: |
           mkdir -p "$RUNNER_TEMP/cineplanet-source"
