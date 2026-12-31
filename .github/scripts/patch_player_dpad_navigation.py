@@ -135,5 +135,98 @@ if route_anchor not in s:
         raise SystemExit("Could not locate native player key-routing insertion point")
 else:
     s=s.replace(route_anchor,route_replacement,1)
+# Include custom clickable TextViews and buttons, not only views already marked focusable.
+s=s.replace('''            } else if (v.isFocusable || v is android.widget.SeekBar) {
+                v.isFocusable = true
+                v.isFocusableInTouchMode = true
+                result.add(v)
+            }''','''            } else if (v.isFocusable || v.isClickable || v is android.widget.SeekBar) {
+                v.isFocusable = true
+                v.isFocusableInTouchMode = true
+                v.setOnFocusChangeListener { view, focused ->
+                    view.scaleX = if (focused) 1.06f else 1.0f
+                    view.scaleY = if (focused) 1.06f else 1.0f
+                    view.elevation = if (focused) 12f else 0f
+                    view.isSelected = focused
+                }
+                result.add(v)
+            }''',1)
+
+# Start focus from a real visible child, including nested HUD rows.
+fa=s.find('    private fun focusFirstPlayerHudControl() {')
+fb=s.find('    private fun playerHudFocusableTargets()',fa)
+if fa < 0 or fb < 0: raise SystemExit("Could not locate first-focus helper")
+focus_method='''    private fun focusFirstPlayerHudControl() {
+        hudTvFocusActive = true
+        mainHandler.removeCallbacks(hideHudRunnable)
+        mainHandler.postDelayed(hideHudRunnable, 5000L)
+        val targets = playerHudFocusableTargets()
+        val preferred = nextEpBtn?.takeIf { n -> targets.any { it === n } }
+        requestPlayerHudFocus(preferred ?: targets.firstOrNull())
+    }
+
+'''
+s=s[:fa]+focus_method+s[fb:]
+
+# Only let the episode-grid handler consume directions when an episode chip owns focus.
+episode_gate='''            ::episodeStripHud.isInitialized && episodeStripHud.visibility == View.VISIBLE &&
+            (code == KeyEvent.KEYCODE_DPAD_LEFT'''
+episode_fixed='''            ::episodeStripHud.isInitialized && episodeStripHud.visibility == View.VISIBLE &&
+            episodeChipViews.any { it === currentFocus || it.hasFocus() } &&
+            (code == KeyEvent.KEYCODE_DPAD_LEFT'''
+s=s.replace(episode_gate,episode_fixed,1)
+
+# In mini-preview, keep directional keys in the WebView DOM so the VOD detail page's
+# spatial-navigation handler can move between its actual page controls. Never bounce
+# focus between the native mini-player and WebView on each UP/DOWN press.
+dispatch_start=s.find('    override fun dispatchKeyEvent(event: KeyEvent): Boolean {')
+mini_start=s.find('        if (miniPreviewActive) {',dispatch_start)
+mini_end=s.find('        if (liveFsActive',mini_start)
+if dispatch_start < 0 or mini_start < 0 or mini_end < 0: raise SystemExit("Could not locate mini-preview D-pad dispatch block")
+mini_method='''        if (miniPreviewActive) {
+            if (event.action == KeyEvent.ACTION_DOWN &&
+                (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER ||
+                 code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_SELECT) &&
+                nativePlayerContainer.hasFocus()) {
+                restoreFullscreenFromMini()
+                return true
+            }
+            if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT ||
+                code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (nativePlayerContainer.hasFocus()) nativePlayerContainer.clearFocus()
+                webView.isFocusable = true
+                webView.isFocusableInTouchMode = true
+                webView.requestFocus()
+                return super.dispatchKeyEvent(event)
+            }
+            return super.dispatchKeyEvent(event)
+        }
+'''
+s=s[:mini_start]+mini_method+s[mini_end:]
+
+# Deliver held/repeated directional keys too; otherwise the first key only reveals HUD
+# and repeats never reach the focus navigator.
+old_full='''        if (isFullscreenActive) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                handleRemotePlaybackKey(code)
+            } else if (event.action == KeyEvent.ACTION_DOWN && (!hudTvFocusActive || topHud.visibility != View.VISIBLE) && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_MEDIA_REWIND || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)) {
+                handleRemotePlaybackKey(code)
+            }
+            return true
+        }'''
+new_full='''        if (isFullscreenActive) {
+            val directionalKey = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT ||
+                code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN ||
+                code == KeyEvent.KEYCODE_MEDIA_REWIND || code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
+            if (event.action == KeyEvent.ACTION_DOWN && (event.repeatCount == 0 || directionalKey)) {
+                handleRemotePlaybackKey(code)
+            }
+            return true
+        }'''
+if old_full not in s:
+    if new_full not in s: raise SystemExit("Could not locate fullscreen repeat-key dispatch block")
+else:
+    s=s.replace(old_full,new_full,1)
+
 p.write_text(s,encoding="utf-8")
-print("Explicit four-way player focus routing installed")
+print("Fixed mini-preview WebView routing, nested player focus, and D-pad repeat dispatch")
