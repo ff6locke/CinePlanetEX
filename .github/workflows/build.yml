@@ -200,10 +200,10 @@ jobs:
       - name: Raise Android minimum SDK to 23 for Media3 FFmpeg decoder
         run: |
           python3 - <<'PY'
-          import re
+          import os, re
           from pathlib import Path
 
-          app_gradle = Path("app/build.gradle.kts")
+          app_gradle = Path(os.environ["GRADLE_DIR"]) / "app" / "build.gradle.kts"
           if not app_gradle.exists():
               raise SystemExit(f"Missing app Gradle file: {app_gradle}")
           source = app_gradle.read_text(encoding="utf-8")
