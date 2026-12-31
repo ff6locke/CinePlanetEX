@@ -269,6 +269,9 @@ jobs:
       - name: Restore native player button focus after mini preview
         run: python3 .github/scripts/patch_native_player_focus_restore.py
 
+      - name: Fix play-pause focus, directional navigation and held seeking
+        run: python3 .github/scripts/patch_player_focus_seek_direction.py
+
 
 
 
