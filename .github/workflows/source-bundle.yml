@@ -55,6 +55,7 @@ jobs:
           python3 .github/scripts/patch_player_menu_polish.py
           python3 .github/scripts/patch_mini_preview_navigation.py
           python3 .github/scripts/patch_player_dpad_navigation.py
+          python3 .github/scripts/patch_native_player_focus_restore.py
 
       - name: Assemble complete source bundle
         shell: bash
