@@ -214,3 +214,125 @@ elif "HTML5 custom fullscreen video uses native focusable remote controls." not 
 
 main.write_text(s, encoding="utf-8")
 print("Installed focusable DPAD controls for HTML5 fullscreen playback.")
+
+
+# Native player HUD buttons are nested inside row/container layouts. The old
+# focus routine inspected only direct children, so it often found no button.
+# Collect actionable descendants and route all four DPAD directions explicitly.
+native_focus_helpers = r'''
+    private fun collectNativeHudButtons(parent: View, out: MutableList<View>) {
+        if (parent.visibility != View.VISIBLE || parent.alpha <= 0.01f) return
+        if (parent.isClickable && parent.isFocusable && parent !== nativePlayerContainer && parent !== playerView) {
+            out.add(parent)
+        }
+        if (parent is android.view.ViewGroup) {
+            for (i in 0 until parent.childCount) collectNativeHudButtons(parent.getChildAt(i), out)
+        }
+    }
+
+    private fun nativeHudButtons(): List<View> {
+        val found = mutableListOf<View>()
+        if (::episodeStripHud.isInitialized && episodeStripHud.visibility == View.VISIBLE) {
+            collectNativeHudButtons(episodeStripHud, found)
+        }
+        if (::bottomHud.isInitialized && bottomHud.visibility == View.VISIBLE) {
+            collectNativeHudButtons(bottomHud, found)
+        }
+        if (::topHud.isInitialized && topHud.visibility == View.VISIBLE) {
+            collectNativeHudButtons(topHud, found)
+        }
+        return found.distinct()
+    }
+
+    private fun moveNativeHudFocus(direction: Int): Boolean {
+        val buttons = nativeHudButtons()
+        if (buttons.isEmpty()) return false
+        buttons.forEach { it.isFocusable = true; it.isFocusableInTouchMode = true }
+        val current = currentFocus?.takeIf { candidate -> buttons.any { it === candidate } }
+        if (current == null) {
+            val first = buttons.minWithOrNull(compareBy<View>({ v ->
+                val p = IntArray(2); v.getLocationOnScreen(p); p[1]
+            }, { v ->
+                val p = IntArray(2); v.getLocationOnScreen(p); p[0]
+            })) ?: buttons.first()
+            return first.requestFocus()
+        }
+        val currentRect = android.graphics.Rect()
+        current.getGlobalVisibleRect(currentRect)
+        val cx = currentRect.centerX()
+        val cy = currentRect.centerY()
+        val candidates = buttons.filter { it !== current }.mapNotNull { view ->
+            val rect = android.graphics.Rect()
+            if (!view.getGlobalVisibleRect(rect)) return@mapNotNull null
+            val dx = rect.centerX() - cx
+            val dy = rect.centerY() - cy
+            val primary = when (direction) {
+                View.FOCUS_LEFT -> -dx
+                View.FOCUS_RIGHT -> dx
+                View.FOCUS_UP -> -dy
+                else -> dy
+            }
+            if (primary <= 0) null else {
+                val cross = if (direction == View.FOCUS_LEFT || direction == View.FOCUS_RIGHT) kotlin.math.abs(dy) else kotlin.math.abs(dx)
+                Triple(view, primary, cross)
+            }
+        }
+        val next = candidates.minWithOrNull(compareBy<Triple<View, Int, Int>>({ it.second + it.third * 2 }, { it.third }))?.first
+            ?: buttons[(buttons.indexOf(current) + 1) % buttons.size]
+        return next.requestFocus()
+    }
+'''
+if "private fun moveNativeHudFocus(direction: Int): Boolean" not in s:
+    anchor = "    private fun focusFirstPlayerHudControl() {\n"
+    if anchor not in s: raise SystemExit("Missing native HUD focus anchor")
+    s = s.replace(anchor, native_focus_helpers + "\n" + anchor, 1)
+
+focus_start = s.index("    private fun focusFirstPlayerHudControl() {")
+focus_end = s.index("\n    private fun showPlayerHudTemporarily", focus_start)
+focus_replacement = r'''    private fun focusFirstPlayerHudControl() {
+        hudTvFocusActive = true
+        mainHandler.removeCallbacks(hideHudRunnable)
+        mainHandler.postDelayed(hideHudRunnable, 5000L)
+        val buttons = nativeHudButtons()
+        buttons.forEach { it.isFocusable = true; it.isFocusableInTouchMode = true }
+        val preferred = nextEpBtn?.takeIf { it in buttons }
+        val target = preferred ?: buttons.firstOrNull()
+        target?.requestFocus()
+    }
+'''
+s = s[:focus_start] + focus_replacement + s[focus_end:]
+
+s = s.replace('''                    val focused = currentFocus
+                    val next = focused?.focusSearch(View.FOCUS_UP)
+                    if (next != null && next !== nativePlayerContainer && next !== playerView) {
+                        next.requestFocus()
+                    } else {
+                        focusFirstPlayerHudControl()
+                    }
+                    return true''', '''                    if (!moveNativeHudFocus(View.FOCUS_UP)) focusFirstPlayerHudControl()
+                    return true''', 1)
+s = s.replace('''                    val focused = currentFocus
+                    val next = focused?.focusSearch(View.FOCUS_DOWN)
+                    if (next != null && next !== nativePlayerContainer && next !== playerView) {
+                        next.requestFocus()
+                    } else {
+                        hidePlayerHudImmediately()
+                    }
+                    return true''', '''                    if (!moveNativeHudFocus(View.FOCUS_DOWN)) focusFirstPlayerHudControl()
+                    return true''', 1)
+s = s.replace('''                        val focused = currentFocus
+                        val next = focused?.focusSearch(View.FOCUS_LEFT)
+                        if (next != null && next !== nativePlayerContainer && next !== playerView) {
+                            next.requestFocus()
+                            return true
+                        }''', '''                        if (moveNativeHudFocus(View.FOCUS_LEFT)) return true''', 1)
+s = s.replace('''                        val focused = currentFocus
+                        val next = focused?.focusSearch(View.FOCUS_RIGHT)
+                        if (next != null && next !== nativePlayerContainer && next !== playerView) {
+                            next.requestFocus()
+                            return true
+                        }''', '''                        if (moveNativeHudFocus(View.FOCUS_RIGHT)) return true''', 1)
+if "moveNativeHudFocus(View.FOCUS_UP)" not in s or "moveNativeHudFocus(View.FOCUS_RIGHT)" not in s:
+    raise SystemExit("Failed to install explicit native HUD DPAD routing")
+main.write_text(s, encoding="utf-8")
+print("Installed recursive native HUD focus and explicit DPAD routing.")
