@@ -263,6 +263,9 @@ jobs:
       - name: Make mini player HUD-free and focus navigable
         run: python3 .github/scripts/patch_mini_preview_navigation.py
 
+      - name: Restore four-way D-pad navigation in the player
+        run: python3 .github/scripts/patch_player_dpad_navigation.py
+
 
       - name: Enable Dolby Vision first with compatible HDR10/HLG fallback
         run: python3 .github/scripts/patch_dolby_vision.py
