@@ -109,7 +109,7 @@ new = """                    webFullscreenContainer.visibility = View.VISIBLE
                     installWebFullscreenHud()
                     webFullscreenContainer.requestFocus()
                     hideSystemUI()"""
-if "installWebFullscreenHud()" not in s:
+if "                    installWebFullscreenHud()\n" not in s:
     if old not in s: raise SystemExit("Missing custom-view show block")
     s = s.replace(old, new, 1)
 
