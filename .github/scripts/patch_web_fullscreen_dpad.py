@@ -5,6 +5,30 @@ root = Path(os.environ["PROJECT_ROOT"])
 main = root / "app/src/main/java/com/cineplanetex/oktv/MainActivity.kt"
 s = main.read_text(encoding="utf-8")
 
+# The native player container stays visible behind HTML5 custom fullscreen.
+# Do not let its earlier key handler consume the remote's DPAD events.
+native_guard = """        if (::nativePlayerContainer.isInitialized && nativePlayerContainer.visibility == View.VISIBLE) {"""
+native_guard_fixed = """        if (::nativePlayerContainer.isInitialized && nativePlayerContainer.visibility == View.VISIBLE && customWebView == null) {"""
+if native_guard in s:
+    s = s.replace(native_guard, native_guard_fixed, 1)
+elif native_guard_fixed not in s:
+    raise SystemExit("Missing native player key-handler guard")
+
+# Clean up the native fullscreen HUD when Chromium closes its custom view.
+on_hide_old = """                override fun onHideCustomView() {
+                    if (customWebView == null) return
+                    webFullscreenContainer.visibility = View.GONE
+                    webFullscreenContainer.removeAllViews()"""
+on_hide_new = """                override fun onHideCustomView() {
+                    if (customWebView == null) return
+                    mainHandler.removeCallbacks(webFullscreenHudHideRunnable)
+                    webFullscreenHud = null
+                    webFullscreenHudButtons.clear()
+                    webFullscreenContainer.visibility = View.GONE
+                    webFullscreenContainer.removeAllViews()"""
+if on_hide_old in s:
+    s = s.replace(on_hide_old, on_hide_new, 1)
+
 anchor = "    private var customViewCallback: WebChromeClient.CustomViewCallback? = null\n"
 fields = """    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private var webFullscreenHud: android.widget.LinearLayout? = null
