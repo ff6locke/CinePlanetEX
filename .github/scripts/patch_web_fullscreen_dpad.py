@@ -8,7 +8,7 @@ s = main.read_text(encoding="utf-8")
 # The native player container stays visible behind HTML5 custom fullscreen.
 # Do not let its earlier key handler consume the remote's DPAD events.
 handler_start = s.index("    private fun handleRemotePlaybackKey(keyCode: Int): Boolean {")
-handler_end = s.index("\\n    override fun dispatchKeyEvent", handler_start)
+handler_end = s.index("\n    override fun dispatchKeyEvent", handler_start)
 handler = s[handler_start:handler_end]
 native_guard = """        if (::nativePlayerContainer.isInitialized && nativePlayerContainer.visibility == View.VISIBLE) {"""
 native_guard_fixed = """        if (::nativePlayerContainer.isInitialized && nativePlayerContainer.visibility == View.VISIBLE && customWebView == null) {"""
