@@ -193,11 +193,13 @@ mini_method='''        if (miniPreviewActive) {
             }
             if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT ||
                 code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) {
-                if (nativePlayerContainer.hasFocus()) nativePlayerContainer.clearFocus()
+                nativePlayerContainer.clearFocus()
+                nativePlayerContainer.isFocusable = false
+                nativePlayerContainer.isFocusableInTouchMode = false
                 webView.isFocusable = true
                 webView.isFocusableInTouchMode = true
                 webView.requestFocus()
-                return super.dispatchKeyEvent(event)
+                return webView.dispatchKeyEvent(event)
             }
             return super.dispatchKeyEvent(event)
         }
