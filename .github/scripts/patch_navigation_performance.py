@@ -49,7 +49,7 @@ replacement = """    // Reuse focusable-element geometry between rapid DPAD repe
 
       // A short TTL also catches CSS/class-driven visibility changes without
       // doing a full DOM/layout scan for every repeated remote-key event.
-      if (!_tvFocusCacheDirty && now - _tvFocusCacheAt < 220) return _tvFocusCache;
+      if (!_tvFocusCacheDirty && now - _tvFocusCacheAt < 480) return _tvFocusCache;
 
       ensureTvFocusableSemantics(root);
       const nodes = root.querySelectorAll("button, [tabindex='0'], [role='button'], input, select, textarea");
@@ -75,4 +75,4 @@ replacement = """    // Reuse focusable-element geometry between rapid DPAD repe
 
 s = s[:start] + replacement + s[end:]
 html.write_text(s, encoding="utf-8")
-print("Added cached TV focus geometry to reduce GX1 DPAD navigation work.")
+print("Optimized GX1 DPAD navigation with a 480ms geometry cache to reduce repeated layout scans.")
