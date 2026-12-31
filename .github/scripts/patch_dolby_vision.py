@@ -12,7 +12,7 @@ if not gradle.exists():
     gradle = candidates[0]
 
 text = gradle.read_text(encoding="utf-8")
-new = "1.12.0-rc02"
+new = "1.11.2"
 count = text.count(":1.3.1")
 if count:
     text = text.replace(":1.3.1", ":" + new)
