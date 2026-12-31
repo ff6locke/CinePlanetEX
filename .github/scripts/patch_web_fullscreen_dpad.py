@@ -336,3 +336,78 @@ if "moveNativeHudFocus(View.FOCUS_UP)" not in s or "moveNativeHudFocus(View.FOCU
     raise SystemExit("Failed to install explicit native HUD DPAD routing")
 main.write_text(s, encoding="utf-8")
 print("Installed recursive native HUD focus and explicit DPAD routing.")
+
+
+# Make HTML5 fullscreen selection visibly explicit; do not depend on Android
+# focus rendering, which can be suppressed by Chromium's custom video view.
+web_show_old = """        if (focusFirst && webFullscreenHudButtons.isNotEmpty()) {
+            webFullscreenHudIndex = webFullscreenHudIndex.coerceIn(0, webFullscreenHudButtons.lastIndex)
+            webFullscreenHudButtons[webFullscreenHudIndex].requestFocus()
+        }"""
+web_show_new = """        if (focusFirst && webFullscreenHudButtons.isNotEmpty()) {
+            webFullscreenHudIndex = webFullscreenHudIndex.coerceIn(0, webFullscreenHudButtons.lastIndex)
+            webFullscreenHudButtons.forEachIndexed { index, button ->
+                button.setBackgroundColor(if (index == webFullscreenHudIndex) Color.parseColor("#FF00A8CC") else Color.parseColor("#2638BDF8"))
+            }
+            webFullscreenHudButtons[webFullscreenHudIndex].requestFocus()
+        }"""
+if web_show_old in s:
+    s = s.replace(web_show_old, web_show_new, 1)
+elif web_show_new not in s:
+    raise SystemExit("Missing Web fullscreen show-focus block")
+
+web_move_old = """        webFullscreenHudButtons[webFullscreenHudIndex].requestFocus()
+        mainHandler.removeCallbacks(webFullscreenHudHideRunnable)"""
+web_move_new = """        webFullscreenHudButtons.forEachIndexed { index, button ->
+            button.setBackgroundColor(if (index == webFullscreenHudIndex) Color.parseColor("#FF00A8CC") else Color.parseColor("#2638BDF8"))
+        }
+        webFullscreenHudButtons[webFullscreenHudIndex].requestFocus()
+        mainHandler.removeCallbacks(webFullscreenHudHideRunnable)"""
+if web_move_old in s:
+    s = s.replace(web_move_old, web_move_new, 1)
+elif web_move_new not in s:
+    raise SystemExit("Missing Web fullscreen move-focus block")
+
+web_key_old = """                KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    if (webFullscreenHud?.visibility == View.VISIBLE) {
+                        hideWebFullscreenHud()
+                        webFullscreenContainer.requestFocus()
+                    } else {
+                        showWebFullscreenHud(true)
+                    }
+                    return true
+                }"""
+web_key_new = """                KeyEvent.KEYCODE_MENU -> {
+                    if (webFullscreenHud?.visibility == View.VISIBLE) hideWebFullscreenHud()
+                    else showWebFullscreenHud(true)
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_UP -> {
+                    if (webFullscreenHud?.visibility == View.VISIBLE) moveWebFullscreenHudFocus(-1)
+                    else showWebFullscreenHud(true)
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    if (webFullscreenHud?.visibility == View.VISIBLE) moveWebFullscreenHudFocus(1)
+                    else showWebFullscreenHud(true)
+                    return true
+                }"""
+if web_key_old in s:
+    s = s.replace(web_key_old, web_key_new, 1)
+elif web_key_new not in s:
+    raise SystemExit("Missing Web fullscreen DPAD key block")
+
+web_enter_old = """                    val focused = currentFocus
+                    if (webFullscreenHud?.visibility == View.VISIBLE && focused != null &&
+                        webFullscreenHudButtons.any { it === focused }) focused.performClick()
+                    else showWebFullscreenHud(true)"""
+web_enter_new = """                    if (webFullscreenHud?.visibility == View.VISIBLE && webFullscreenHudButtons.isNotEmpty()) {
+                        webFullscreenHudButtons[webFullscreenHudIndex.coerceIn(0, webFullscreenHudButtons.lastIndex)].performClick()
+                    } else showWebFullscreenHud(true)"""
+if web_enter_old in s:
+    s = s.replace(web_enter_old, web_enter_new, 1)
+elif web_enter_new not in s:
+    raise SystemExit("Missing Web fullscreen OK handler")
+
+main.write_text(s, encoding="utf-8")
+print("Installed explicit visible selection and UP/DOWN/LEFT/RIGHT navigation for Web fullscreen controls.")
