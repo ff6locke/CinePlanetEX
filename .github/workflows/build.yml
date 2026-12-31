@@ -266,6 +266,9 @@ jobs:
       - name: Restore four-way D-pad navigation in the player
         run: python3 .github/scripts/patch_player_dpad_navigation.py
 
+      - name: Keep mini-player out of the VOD page D-pad focus chain
+        run: python3 .github/scripts/patch_mini_focus_ownership.py
+
 
       - name: Enable Dolby Vision first with compatible HDR10/HLG fallback
         run: python3 .github/scripts/patch_dolby_vision.py
