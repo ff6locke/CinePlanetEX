@@ -119,5 +119,21 @@ newh='''    private val hideHudRunnable = Runnable {
         hudTvFocusActive = false
         if (::nativePlayerContainer.isInitialized && nativePlayerContainer.visibility == View.VISIBLE) {'''
 if oldh in s: s=s.replace(oldh,newh,1)
+
+# Route visible-HUD directional input into the explicit geometric focus navigator.
+route_anchor = '''            val hudVisible = ::topHud.isInitialized && topHud.visibility == View.VISIBLE
+            when (keyCode) {'''
+route_replacement = '''            val hudVisible = ::topHud.isInitialized && topHud.visibility == View.VISIBLE
+            if (hudVisible && (keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
+                keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || keyCode == KeyEvent.KEYCODE_DPAD_UP ||
+                keyCode == KeyEvent.KEYCODE_DPAD_DOWN)) {
+                return navigatePlayerHudFocus(keyCode)
+            }
+            when (keyCode) {'''
+if route_anchor not in s:
+    if route_replacement not in s:
+        raise SystemExit("Could not locate native player key-routing insertion point")
+else:
+    s=s.replace(route_anchor,route_replacement,1)
 p.write_text(s,encoding="utf-8")
 print("Explicit four-way player focus routing installed")
