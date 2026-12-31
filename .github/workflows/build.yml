@@ -208,7 +208,19 @@ jobs:
           if not app_gradle.exists():
               raise SystemExit(f"Missing app Gradle file: {app_gradle}")
           source = app_gradle.read_text(encoding="utf-8")
-          updated, count = re.subn(r'(?m)^(\\s*minSdk\\s*=\\s*)\\d+\\s*        run: python3 .github/scripts/patch_dts_handoff.py
+          patterns = [
+              (r'(?m)^(\s*minSdk\s*=\s*)\d+\s*$', r'\g<1>23'),
+              (r'(?m)^(\s*minSdkVersion\s+)\d+\s*$', r'\g<1>23'),
+          ]
+          for pattern, replacement in patterns:
+              updated, count = re.subn(pattern, replacement, source)
+              if count:
+                  app_gradle.write_text(updated, encoding="utf-8")
+                  print("Android minimum SDK set to 23 (Android 6.0).")
+                  break
+          else:
+              raise SystemExit("Could not safely locate minSdk/minSdkVersion in app/build.gradle.kts")
+          PY
 
       - name: Restore confirmed LibVLC digital passthrough configuration
         run: python3 .github/scripts/patch_dts_engine.py
