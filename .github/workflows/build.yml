@@ -263,6 +263,9 @@ jobs:
       - name: Make mini player HUD-free and focus navigable
         run: python3 .github/scripts/patch_mini_preview_navigation.py
 
+      - name: Restore DPAD navigation in HTML5 fullscreen video
+        run: python3 .github/scripts/patch_web_fullscreen_dpad.py
+
 
 
 
