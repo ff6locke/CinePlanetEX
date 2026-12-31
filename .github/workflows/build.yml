@@ -222,6 +222,9 @@ jobs:
               raise SystemExit("Could not safely locate minSdk/minSdkVersion in app/build.gradle.kts")
           PY
 
+      - name: Wait for ExoPlayer renderer shutdown before LibVLC handoff
+        run: python3 .github/scripts/patch_dts_handoff.py
+
       - name: Restore confirmed LibVLC digital passthrough configuration
         run: python3 .github/scripts/patch_dts_engine.py
 
