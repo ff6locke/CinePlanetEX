@@ -266,6 +266,9 @@ jobs:
       - name: Restore and activate DPAD controls in HTML5 fullscreen video
         run: python3 .github/scripts/patch_web_fullscreen_dpad.py
 
+      - name: Restore native player button focus after mini preview
+        run: python3 .github/scripts/patch_native_player_focus_restore.py
+
 
 
 
