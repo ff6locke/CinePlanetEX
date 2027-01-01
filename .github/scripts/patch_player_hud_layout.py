@@ -40,8 +40,6 @@ old = '''        topHud.addView(nativeAudioBtn)
         topHud.addView(View(this), LinearLayout.LayoutParams(10, 1))
         topHud.addView(nativeSubBtn)
         topHud.addView(View(this), LinearLayout.LayoutParams(10, 1))
-        topHud.addView(nativeSpeedBtn)
-        topHud.addView(View(this), LinearLayout.LayoutParams(10, 1))
         topHud.addView(nativeAspectBtn)
 '''
 new = '''        settingsHud = LinearLayout(this).apply {
