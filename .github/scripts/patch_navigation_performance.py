@@ -20,7 +20,9 @@ replacement = """    // Reuse focusable-element geometry between rapid DPAD repe
     let _tvFocusCacheAt = 0;
     let _tvFocusCacheDirty = true;
     let _tvFocusCacheObserver = null;
+    let _tvFocusSemanticsDirty = true;
     const invalidateTvFocusCache = () => { _tvFocusCacheDirty = true; };
+    const invalidateTvFocusStructure = () => { _tvFocusCacheDirty = true; _tvFocusSemanticsDirty = true; };
 
     window.addEventListener("scroll", invalidateTvFocusCache, true);
     window.addEventListener("resize", invalidateTvFocusCache, { passive: true });
@@ -36,7 +38,7 @@ replacement = """    // Reuse focusable-element geometry between rapid DPAD repe
         _tvFocusCacheDirty = true;
         if (_tvFocusCacheObserver) _tvFocusCacheObserver.disconnect();
         if (typeof MutationObserver !== "undefined") {
-          _tvFocusCacheObserver = new MutationObserver(invalidateTvFocusCache);
+          _tvFocusCacheObserver = new MutationObserver(invalidateTvFocusStructure);
           _tvFocusCacheObserver.observe(root === document ? document.documentElement : root, {
             subtree: true,
             childList: true,
@@ -50,9 +52,12 @@ replacement = """    // Reuse focusable-element geometry between rapid DPAD repe
       // Keep class/style changes out of the observer: focus highlighting itself
       // toggles these attributes on every DPAD move and was invalidating the
       // cache continuously. The TTL still catches CSS-driven layout changes.
-      if (!_tvFocusCacheDirty && now - _tvFocusCacheAt < 600) return _tvFocusCache;
+      if (!_tvFocusCacheDirty && now - _tvFocusCacheAt < 1500) return _tvFocusCache;
 
-      ensureTvFocusableSemantics(root);
+      if (_tvFocusSemanticsDirty) {
+        ensureTvFocusableSemantics(root);
+        _tvFocusSemanticsDirty = false;
+      }
       const nodes = root.querySelectorAll("button, [tabindex='0'], [role='button'], input, select, textarea");
       const vh = window.innerHeight || 720;
       const out = [];
