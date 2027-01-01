@@ -10,9 +10,11 @@ def once(old, new, label):
         raise SystemExit(f"Could not locate {label}")
     s = s.replace(old, new, 1)
 
-once("    private val liveCtrlBtns = mutableListOf<TextView>()\\n",
-     "    private val liveCtrlBtns = mutableListOf<TextView>()\\n    private var liveTrackPopup: android.widget.PopupMenu? = null\\n",
-     "live track popup state")
+once("""    private val liveCtrlBtns = mutableListOf<TextView>()
+""",
+     """    private val liveCtrlBtns = mutableListOf<TextView>()
+    private var liveTrackPopup: android.widget.PopupMenu? = null
+""", "live track popup state")
 
 
 old_actions = '''        val actions: List<Pair<String, () -> Unit>> = listOf(
@@ -156,8 +158,12 @@ replacement = '''    // Independent dropdown selectors for live video quality, a
 '''
 s = s[:start] + replacement + s[end:]
 
-once("    private fun handleLiveFsKey(code: Int): Boolean {\\n        val menuOpen = liveMenuList?.visibility == View.VISIBLE",
-     "    private fun handleLiveFsKey(code: Int): Boolean {\\n        if (liveTrackPopup?.isShowing == true) return false\\n        val menuOpen = liveMenuList?.visibility == View.VISIBLE",
+once("""    private fun handleLiveFsKey(code: Int): Boolean {
+        val menuOpen = liveMenuList?.visibility == View.VISIBLE""",
+     """    private fun handleLiveFsKey(code: Int): Boolean {
+        if (liveTrackPopup?.isShowing == true) return false
+        val menuOpen = liveMenuList?.visibility == View.VISIBLE""",
      "live popup DPAD dispatch")
+
 main.write_text(s, encoding="utf-8")
 print("Added independent live dropdowns for video quality, audio tracks and subtitles.")
