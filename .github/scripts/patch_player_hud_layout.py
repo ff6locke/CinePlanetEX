@@ -34,15 +34,16 @@ s = s[:a] + s[b:]
 s = s.replace('        topHud.addView(topLeftSpeedText)\n', '', 1)
 s = s.replace('        topHud.addView(nativeSpeedBtn)\n', '', 1)
 
-old = '''        topHud.addView(nativeAudioBtn)
-        topHud.addView(View(this), LinearLayout.LayoutParams(10, 1))
-        topHud.addView(nativeVideoBtn)
-        topHud.addView(View(this), LinearLayout.LayoutParams(10, 1))
-        topHud.addView(nativeSubBtn)
-        topHud.addView(View(this), LinearLayout.LayoutParams(10, 1))
-        topHud.addView(nativeAspectBtn)
-'''
-new = '''        settingsHud = LinearLayout(this).apply {
+# Replace the complete settings-control attachment block by stable boundaries.
+a = s.find('        topHud.addView(nativeAudioBtn)')
+b = s.find('        topHud.addView(nativeAspectBtn)\\n', a)
+if a < 0 or b < 0:
+    raise SystemExit("Could not locate settings-control attachment boundaries")
+b += len('        topHud.addView(nativeAspectBtn)\\n')
+for required in ("nativeAudioBtn", "nativeVideoBtn", "nativeSubBtn", "nativeAspectBtn"):
+    if required not in s[a:b]:
+        raise SystemExit(f"Missing {required} in settings-control block")
+s = s[:a] + '''        settingsHud = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL or Gravity.END
             setBackgroundColor(Color.parseColor("#D907090E"))
@@ -56,11 +57,8 @@ new = '''        settingsHud = LinearLayout(this).apply {
         settingsHud.addView(nativeSubBtn)
         settingsHud.addView(View(this), LinearLayout.LayoutParams(10, 1))
         settingsHud.addView(nativeAspectBtn)
-'''
-once(old, new, "four player settings controls")
-
-# Include settings row in native DPAD focus collection.
-once('''        if (::bottomHud.isInitialized && bottomHud.visibility == View.VISIBLE) {
+''' + s[b:]
+        if (::bottomHud.isInitialized && bottomHud.visibility == View.VISIBLE) {
             collectNativeHudButtons(bottomHud, found)
         }
         if (::topHud.isInitialized && topHud.visibility == View.VISIBLE) {
