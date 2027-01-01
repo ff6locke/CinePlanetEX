@@ -266,6 +266,9 @@ jobs:
       - name: Move player settings to lower HUD and remove Quark, speed and fullscreen buttons
         run: python3 .github/scripts/patch_player_hud_layout.py
 
+      - name: Add separate live quality, audio and subtitle dropdowns
+        run: python3 .github/scripts/patch_live_track_dropdowns.py
+
       - name: Make mini player HUD-free and focus navigable
         run: python3 .github/scripts/patch_mini_preview_navigation.py
 
