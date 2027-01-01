@@ -18,6 +18,84 @@ once("""    private val liveCtrlBtns = mutableListOf<TextView>()
 """, "live track popup state")
 
 
+once("""        p.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                updateLivePlayBtn()
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                refreshLiveOsd()
+            }
+
+            override fun onPlayerError(error: PlaybackException) {""",
+     """        p.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                updateLivePlayBtn()
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                refreshLiveOsd()
+            }
+
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                for (group in tracks.groups) {
+                    val kind = when (group.type) {
+                        C.TRACK_TYPE_AUDIO -> "音轨"
+                        C.TRACK_TYPE_TEXT -> "字幕"
+                        C.TRACK_TYPE_VIDEO -> "画质"
+                        else -> continue
+                    }
+                    for (i in 0 until group.length) {
+                        val f = group.getTrackFormat(i)
+                        netLog("LIVE_TRACK kind=$kind lang=${f.language ?: "-"} label=${f.label ?: "-"} id=${f.id ?: "-"} supported=${group.isTrackSupported(i)} selected=${group.isTrackSelected(i)}")
+                    }
+                }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {""",
+     "live track discovery diagnostics")
+
+once("""                val item = MediaItem.Builder()
+                    .setUri(Uri.parse(url))
+                    .apply { if (forceHls) setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8) }
+                    .build()
+                p.setMediaItem(item)
+                p.prepare()
+                p.playWhenReady = true""",
+     """                val item = MediaItem.Builder()
+                    .setUri(Uri.parse(url))
+                    .apply { if (forceHls) setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8) }
+                    .build()
+                // Live playlists and their child manifests/segments need the same request headers.
+                val liveHeaders = linkedMapOf<String, String>()
+                try {
+                    val obj = JSONObject(headersJson?.takeIf { it.isNotBlank() } ?: "{}")
+                    val keys = obj.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        val value = obj.optString(key)
+                        if (value.isNotBlank()) liveHeaders[key] = value
+                    }
+                } catch (e: Exception) {
+                    netLog("LIVE headers parse failed: ${e.message}")
+                }
+                liveHeaders.putIfAbsent("User-Agent", "okhttp/3.15")
+                val liveHttpClient = okhttp3.OkHttpClient.Builder()
+                    .followRedirects(true)
+                    .followSslRedirects(true)
+                    .connectTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(45, java.util.concurrent.TimeUnit.SECONDS)
+                    .retryOnConnectionFailure(true)
+                    .build()
+                val liveHttpFactory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(liveHttpClient)
+                    .setUserAgent(liveHeaders["User-Agent"] ?: "okhttp/3.15")
+                    .setDefaultRequestProperties(liveHeaders)
+                val liveSourceFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(liveHttpFactory)
+                p.setMediaSource(liveSourceFactory.createMediaSource(item))
+                p.prepare()
+                p.playWhenReady = true""",
+     "live stream request headers")
+
 old_actions = '''        val actions: List<Pair<String, () -> Unit>> = listOf(
             "上一台" to { liveStep(-1) },
             "播放" to { togglePlayPause() },
@@ -43,7 +121,34 @@ end = s.find("    private fun showLiveMenu(show: Boolean) {", start)
 if start < 0 or end < 0:
     raise SystemExit("Could not locate live track dialog boundaries")
 
-replacement = '''    // Independent dropdown selectors for live video quality, audio and subtitles.
+replacement = '''    private fun liveTrackLanguage(language: String?, label: String?, fallback: String): String {
+        val tag = (language ?: "").trim().lowercase().replace('_', '-')
+        val short = tag.substringBefore('-')
+        val translated = when (short) {
+            "zh", "zho", "chi" -> "中文"
+            "yue" -> "粤语"
+            "en", "eng" -> "英语"
+            "ja", "jpn" -> "日语"
+            "ko", "kor" -> "韩语"
+            "th", "tha" -> "泰语"
+            "vi", "vie" -> "越南语"
+            "id", "ind" -> "印尼语"
+            "ms", "may", "msa" -> "马来语"
+            "fr", "fra", "fre" -> "法语"
+            "de", "deu", "ger" -> "德语"
+            "es", "spa" -> "西班牙语"
+            "ru", "rus" -> "俄语"
+            "ar", "ara" -> "阿拉伯语"
+            else -> ""
+        }
+        if (translated.isNotEmpty()) return translated
+        val cleanLabel = label?.trim().orEmpty()
+        if (cleanLabel.isNotEmpty() && !cleanLabel.equals("und", ignoreCase = true)) return cleanLabel
+        if (tag.isNotEmpty() && tag != "und") return tag
+        return fallback
+    }
+
+    // Independent dropdown selectors for live video quality, audio and subtitles.
     private fun showLiveTrackDropdown(trackType: Int, title: String) {
         val p = livePlayer ?: return
         val anchor = liveCtrlBtns.firstOrNull { (it.text?.toString() ?: "") == title } ?: return
@@ -98,10 +203,12 @@ replacement = '''    // Independent dropdown selectors for live video quality, a
                     for (i in 0 until group.length) {
                         val format = group.getTrackFormat(i)
                         if (!group.isTrackSupported(i)) continue
-                        val language = (format.language ?: "").takeIf { it.isNotBlank() && it != "und" } ?: "未知语言"
+                        val language = liveTrackLanguage(format.language, format.label, "音轨 ${i + 1}")
                         val channels = if (format.channelCount > 0) " · ${format.channelCount}ch" else ""
-                        val label = "$language$channels"
-                        addOption(label, group.isTrackSelected(i)) {
+                        val codec = format.codecs?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
+                        val label = "$language$channels$codec"
+                        val supported = group.isTrackSupported(i)
+                        addOption(label + if (supported) "" else "（不支持）", group.isTrackSelected(i), supported) {
                             p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                                 .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
                                 .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, i))
@@ -127,10 +234,9 @@ replacement = '''    // Independent dropdown selectors for live video quality, a
                 currentGroups.forEach { group ->
                     for (i in 0 until group.length) {
                         val format = group.getTrackFormat(i)
-                        if (!group.isTrackSupported(i)) continue
-                        val language = (format.language ?: "").takeIf { it.isNotBlank() && it != "und" } ?: "未知语言"
-                        val label = language + (format.label?.let { " · $it" } ?: "")
-                        addOption(label, group.isTrackSelected(i)) {
+                        val label = liveTrackLanguage(format.language, format.label, "字幕 ${i + 1}")
+                        val supported = group.isTrackSupported(i)
+                        addOption(label + if (supported) "" else "（不支持）", group.isTrackSelected(i), supported) {
                             p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                                 .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, i))
@@ -141,7 +247,9 @@ replacement = '''    // Independent dropdown selectors for live video quality, a
             }
         }
 
-        if (actions.isEmpty()) {
+        if (currentGroups.isEmpty()) {
+            popup.menu.add("正在读取直播轨道…").isEnabled = false
+        } else if (actions.isEmpty()) {
             popup.menu.add("暂无可选项目").isEnabled = false
         } else {
             popup.setOnMenuItemClickListener { item ->
@@ -157,6 +265,23 @@ replacement = '''    // Independent dropdown selectors for live video quality, a
             anchor.requestFocus()
         }
         popup.show()
+        if (currentGroups.isEmpty()) {
+            val retryHandler = android.os.Handler(android.os.Looper.getMainLooper())
+            var attempts = 0
+            val retry = object : Runnable {
+                override fun run() {
+                    attempts++
+                    if (!liveTrackPopupOpen || liveTrackPopup !== popup || livePlayer !== p) return
+                    if (p.currentTracks.groups.any { it.type == trackType }) {
+                        popup.dismiss()
+                        showLiveTrackDropdown(trackType, title)
+                    } else if (attempts < 4) {
+                        retryHandler.postDelayed(this, 900L)
+                    }
+                }
+            }
+            retryHandler.postDelayed(retry, 900L)
+        }
     }
 
 '''
