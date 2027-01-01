@@ -31,11 +31,16 @@ once("""        val pv = PlayerView(this).apply {
             subtitleView?.visibility = View.VISIBLE
         }""", "live subtitle overlay visibility")
 
-once("""        p.addListener(object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                updateLivePlayBtn()
+listener_anchor = """        p.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                refreshLiveOsd()
             }
 
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {"""
+if listener_anchor not in s:
+    raise SystemExit("Could not locate live track listener anchor")
+if "override fun onCues(cueGroup:" not in s:
+    s = s.replace(listener_anchor, """        p.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 refreshLiveOsd()
             }
@@ -45,48 +50,7 @@ once("""        p.addListener(object : Player.Listener {
                 netLog("LIVE_CUES count=${cueGroup.cues.size} text=${preview.take(180)}")
             }
 
-            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
-                for (group in tracks.groups) {
-                    val kind = when (group.type) {
-                        C.TRACK_TYPE_AUDIO -> "音轨"
-                        C.TRACK_TYPE_TEXT -> "字幕"
-                        C.TRACK_TYPE_VIDEO -> "画质"
-                        else -> continue
-                    }
-                    for (i in 0 until group.length) {
-                        val f = group.getTrackFormat(i)
-                        netLog("LIVE_TRACK kind=$kind lang=${f.language ?: "-"} label=${f.label ?: "-"} id=${f.id ?: "-"} supported=${group.isTrackSupported(i)} selected=${group.isTrackSelected(i)}")
-                    }
-                }
-            }
-
-            override fun onPlayerError(error: PlaybackException) {""",
-     """        p.addListener(object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                updateLivePlayBtn()
-            }
-
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                refreshLiveOsd()
-            }
-
-            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
-                for (group in tracks.groups) {
-                    val kind = when (group.type) {
-                        C.TRACK_TYPE_AUDIO -> "音轨"
-                        C.TRACK_TYPE_TEXT -> "字幕"
-                        C.TRACK_TYPE_VIDEO -> "画质"
-                        else -> continue
-                    }
-                    for (i in 0 until group.length) {
-                        val f = group.getTrackFormat(i)
-                        netLog("LIVE_TRACK kind=$kind lang=${f.language ?: "-"} label=${f.label ?: "-"} id=${f.id ?: "-"} supported=${group.isTrackSupported(i)} selected=${group.isTrackSelected(i)}")
-                    }
-                }
-            }
-
-            override fun onPlayerError(error: PlaybackException) {""",
-     "live track discovery diagnostics")
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {""", 1)
 
 once("""                val item = MediaItem.Builder()
                     .setUri(Uri.parse(url))
