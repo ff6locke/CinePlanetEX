@@ -228,10 +228,20 @@ js_insert = """    // Two-row VOD viewport. Use max-height only (never a forced 
 
     document.addEventListener("focusin", e => {
       if (Date.now() < _userScrollingUntil) return;"""
-if "Two-row VOD viewport. Use max-height only" not in s:
-    if js_anchor not in s:
-        raise SystemExit("Could not find focusin handler anchor")
-    s = s.replace(js_anchor, js_insert, 1)
+if "Cached two-row VOD layout. DPAD focus changes" not in s:
+    if js_anchor in s:
+        s = s.replace(js_anchor, js_insert, 1)
+    else:
+        # Earlier navigation patches can change the surrounding focus handler.
+        # Locate the existing VOD focus guard and replace its listener opener.
+        guard = 'if (Date.now() < _userScrollingUntil) return;'
+        guard_at = s.find(guard)
+        if guard_at < 0:
+            raise SystemExit("Could not find VOD scroll focus guard")
+        listener_at = s.rfind('document.addEventListener("focusin", e => {', 0, guard_at)
+        if listener_at < 0:
+            raise SystemExit("Could not find focusin listener before VOD scroll guard")
+        s = s[:listener_at] + js_insert + s[guard_at + len(guard):]
 
 html.write_text(s, encoding="utf-8")
 print("Applied stable two-row VOD scrolling with max-height only and delayed-layout remeasurement.")
