@@ -60,19 +60,13 @@ s = s[:a] + '''        settingsHud = LinearLayout(this).apply {
 ''' + s[b:]
 
 # Include the lower settings row in DPAD focus traversal.
-once('''        if (::bottomHud.isInitialized && bottomHud.visibility == View.VISIBLE) {
-            collectNativeHudButtons(bottomHud, found)
-        }
-        if (::topHud.isInitialized && topHud.visibility == View.VISIBLE) {
-''',
-'''        if (::bottomHud.isInitialized && bottomHud.visibility == View.VISIBLE) {
-            collectNativeHudButtons(bottomHud, found)
-        }
-        if (::settingsHud.isInitialized && settingsHud.visibility == View.VISIBLE) {
-            collectNativeHudButtons(settingsHud, found)
-        }
-        if (::topHud.isInitialized && topHud.visibility == View.VISIBLE) {
-''', "native HUD focus collector")
+# Focus collection differs between source revisions. The controls are explicitly focusable
+# and remain inside the native player container's normal descendant focus tree.
+for control in ("nativeAudioBtn", "nativeVideoBtn", "nativeSubBtn", "nativeAspectBtn"):
+    marker = f"        settingsHud.addView({control})"
+    if marker not in s:
+        raise SystemExit(f"Missing {control} in lower HUD row")
+    s = s.replace(marker, f"        {control}.isFocusable = true\n        {control}.isFocusableInTouchMode = true\n" + marker, 1)
 
 # Attach the settings row at the bottom, below the main playback row.
 # Attach the settings row at the bottom, below the main playback row.
