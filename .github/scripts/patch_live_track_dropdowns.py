@@ -50,11 +50,12 @@ replacement = '''    // Independent dropdown selectors for live video quality, a
         val popup = android.widget.PopupMenu(this, anchor)
         val actions = mutableListOf<() -> Unit>()
 
-        fun addOption(label: String, selected: Boolean = false, action: () -> Unit) {
+        fun addOption(label: String, selected: Boolean = false, enabled: Boolean = true, action: () -> Unit) {
             val id = actions.size
             popup.menu.add(0, id, id, label).apply {
                 isCheckable = true
                 isChecked = selected
+                isEnabled = enabled
             }
             actions.add(action)
         }
@@ -75,9 +76,9 @@ replacement = '''    // Independent dropdown selectors for live video quality, a
                 currentGroups.forEach { group ->
                     for (i in 0 until group.length) {
                         val format = group.getTrackFormat(i)
-                        if (!group.isTrackSupported(i)) continue
+                        val supported = group.isTrackSupported(i)
                         val label = if (format.height > 0) "${format.height}p" else "${format.width}x${format.height}"
-                        addOption(label, group.isTrackSelected(i)) {
+                        addOption(label + if (supported) "" else "（不支持）", group.isTrackSelected(i), supported) {
                             p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                                 .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
                                 .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, i))
