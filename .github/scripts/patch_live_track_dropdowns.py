@@ -31,26 +31,22 @@ once("""        val pv = PlayerView(this).apply {
             subtitleView?.visibility = View.VISIBLE
         }""", "live subtitle overlay visibility")
 
-listener_anchor = """        p.addListener(object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                refreshLiveOsd()
-            }
-
-            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {"""
-if listener_anchor not in s:
-    raise SystemExit("Could not locate live track listener anchor")
-if "override fun onCues(cueGroup:" not in s:
-    s = s.replace(listener_anchor, """        p.addListener(object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                refreshLiveOsd()
-            }
-
-            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+listener_start = s.find("        p.addListener(object : Player.Listener {")
+if listener_start < 0:
+    raise SystemExit("Could not locate live player listener")
+tracks_anchor = "            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {"
+tracks_pos = s.find(tracks_anchor, listener_start)
+listener_end = s.find("        })", listener_start)
+if tracks_pos < 0 or (listener_end >= 0 and tracks_pos > listener_end):
+    raise SystemExit("Could not locate onTracksChanged inside live player listener")
+if "override fun onCues(cueGroup:" not in s[listener_start:listener_end if listener_end >= 0 else len(s)]:
+    cue_callback = """            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
                 val preview = cueGroup.cues.take(3).joinToString(" | ") { it.text?.toString().orEmpty() }
                 netLog("LIVE_CUES count=${cueGroup.cues.size} text=${preview.take(180)}")
             }
 
-            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {""", 1)
+"""
+    s = s[:tracks_pos] + cue_callback + s[tracks_pos:]
 
 once("""                val item = MediaItem.Builder()
                     .setUri(Uri.parse(url))
