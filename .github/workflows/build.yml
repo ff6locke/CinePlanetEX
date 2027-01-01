@@ -284,6 +284,9 @@ jobs:
       - name: Prevent remote HLS.js from blocking startup rendering
         run: python3 .github/scripts/patch_startup_render.py
 
+      - name: Defer heavy catalogue work until startup is interactive
+        run: python3 .github/scripts/patch_startup_responsiveness.py
+
       - name: Export extracted Android source for player-adapter work
         run: |
           mkdir -p "$RUNNER_TEMP/cineplanet-source"
