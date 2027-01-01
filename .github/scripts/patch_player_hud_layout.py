@@ -75,7 +75,6 @@ once('''        bottomWrapper.addView(episodeScroll)
 ''',
 '''        bottomWrapper.addView(episodeScroll)
         bottomWrapper.addView(bottomHud)
-        bottomWrapper.addView(settingsHud)
 ''', "bottom wrapper")
 
 # Remove references to the deleted Quark and speed HUD buttons from focus styling.
