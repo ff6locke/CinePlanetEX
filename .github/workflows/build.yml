@@ -275,6 +275,9 @@ jobs:
       - name: Fix play-pause focus, directional navigation and held seeking
         run: python3 .github/scripts/patch_player_focus_seek_direction.py
 
+      - name: Set player menu default focus to Next Episode
+        run: python3 .github/scripts/patch_player_default_focus.py
+
 
 
 
