@@ -104,7 +104,7 @@ replacement = '''    // Independent dropdown selectors for live video quality, a
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                         .build()
                 }
-                addOption("自动", textSelected && p.trackSelectionParameters.overrides.keys.none { it.type == C.TRACK_TYPE_TEXT }) {
+                addOption("自动", textSelected && currentGroups.none { p.trackSelectionParameters.overrides.containsKey(it.mediaTrackGroup) }) {
                     p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                         .clearOverridesOfType(C.TRACK_TYPE_TEXT)
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
