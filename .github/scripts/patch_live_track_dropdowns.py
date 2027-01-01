@@ -34,12 +34,17 @@ once("""        val pv = PlayerView(this).apply {
 listener_start = s.find("        p.addListener(object : Player.Listener {")
 if listener_start < 0:
     raise SystemExit("Could not locate live player listener")
-tracks_anchor = "            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {"
-tracks_pos = s.find(tracks_anchor, listener_start)
-listener_end = s.find("        })", listener_start)
-if tracks_pos < 0 or (listener_end >= 0 and tracks_pos > listener_end):
-    raise SystemExit("Could not locate onTracksChanged inside live player listener")
-if "override fun onCues(cueGroup:" not in s[listener_start:listener_end if listener_end >= 0 else len(s)]:
+# Match the callback by its signature, independent of indentation and intervening callbacks.
+import re
+listener_body_start = s.find("\n", listener_start) + 1
+tracks_match = re.search(r"(?m)^\s*override fun onTracksChanged\(tracks: androidx\.media3\.common\.Tracks\)\s*\{", s[listener_body_start:])
+if not tracks_match:
+    raise SystemExit("Could not locate onTracksChanged after live player listener")
+tracks_pos = listener_body_start + tracks_match.start()
+listener_end = s.find("\n        })", tracks_pos)
+if listener_end < 0:
+    raise SystemExit("Could not locate end of live player listener")
+if "override fun onCues(cueGroup:" not in s[listener_body_start:listener_end]:
     cue_callback = """            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
                 val preview = cueGroup.cues.take(3).joinToString(" | ") { it.text?.toString().orEmpty() }
                 netLog("LIVE_CUES count=${cueGroup.cues.size} text=${preview.take(180)}")
