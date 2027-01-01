@@ -263,6 +263,9 @@ jobs:
       - name: Polish player menu, idle auto-hide and VLC audio labels
         run: python3 .github/scripts/patch_player_menu_polish.py
 
+      - name: Move player settings to lower HUD and remove Quark, speed and fullscreen buttons
+        run: python3 .github/scripts/patch_player_hud_layout.py
+
       - name: Make mini player HUD-free and focus navigable
         run: python3 .github/scripts/patch_mini_preview_navigation.py
 
