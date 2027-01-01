@@ -32,7 +32,6 @@ js_anchor = """    document.addEventListener("focusin", e => {
 js_insert = """    // VOD browsing window: show two poster rows at a time. Focusing row 3
     // aligns rows 3-4; row 5 aligns rows 5-6, and so on. This keeps the GX1
     // screen stable instead of slowly scrolling one card at a time.
-    let _vodTwoRowResizeObserver = null;
     function fitVodGridToTwoRows() {
       const grid = document.getElementById("vodGrid");
       if (!grid) return;
@@ -101,10 +100,10 @@ js_insert = """    // VOD browsing window: show two poster rows at a time. Focus
 
     document.addEventListener("focusin", e => {
       if (Date.now() < _userScrollingUntil) return;"""
-if (!s.includes("VOD browsing window: show two poster rows at a time.")) {
-  if (!s.includes(js_anchor)) throw new Error("Could not find focusin handler anchor");
-  s = s.replace(js_anchor, js_insert, 1);
-}
+if "VOD browsing window: show two poster rows at a time." not in s:
+    if js_anchor not in s:
+        raise SystemExit("Could not find focusin handler anchor")
+    s = s.replace(js_anchor, js_insert, 1)
 
 html.write_text(s, encoding="utf-8")
 print("Configured the VOD title grid to show two rows and scroll in two-row groups for DPAD focus.")
