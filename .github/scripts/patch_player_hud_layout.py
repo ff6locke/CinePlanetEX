@@ -45,9 +45,9 @@ for required in ("nativeAudioBtn", "nativeVideoBtn", "nativeSubBtn", "nativeAspe
         raise SystemExit(f"Missing {required} in settings-control block")
 s = s[:a] + '''        settingsHud = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL or Gravity.END
-            setBackgroundColor(Color.parseColor("#D907090E"))
-            setPadding(24, 8, 24, 10)
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.TRANSPARENT)
+            setPadding(0, 0, 0, 0)
             visibility = View.GONE
         }
         settingsHud.addView(nativeAudioBtn)
@@ -122,6 +122,21 @@ once('''        if (::bottomHud.isInitialized) bottomHud.visibility = View.GONE
         if (::settingsHud.isInitialized) settingsHud.visibility = View.GONE
         if (::episodeStripHud.isInitialized) episodeStripHud.visibility = View.GONE
 ''', "immediate HUD hide")
+
+once("""        bottomHud.addView(nativeSeekBar, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))""",
+     """        bottomHud.addView(nativeSeekBar, LinearLayout.LayoutParams((110 * resources.displayMetrics.density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT))""",
+     "shorter seek bar")
+
+once("""        bottomHud.addView(engineSwitchBtn)
+        bottomHud.addView(View(this), LinearLayout.LayoutParams(8, 1))
+        bottomHud.addView(tunnelBtn)
+""",
+     """        bottomHud.addView(engineSwitchBtn)
+        bottomHud.addView(View(this), LinearLayout.LayoutParams(6, 1))
+        bottomHud.addView(settingsHud)
+        bottomHud.addView(View(this), LinearLayout.LayoutParams(6, 1))
+        bottomHud.addView(tunnelBtn)
+""", "settings buttons between engine and tunnel")
 
 if "nativeQuarkTierBtn" in s:
     raise SystemExit("Deleted Quark control still referenced")
