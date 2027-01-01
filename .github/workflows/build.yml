@@ -1,5 +1,5 @@
 name: Build CinePlanetEX APK
-# Re-run after correcting the live-track patch anchor.
+# Re-run after correcting the live subtitle cue diagnostics anchor.
 
 on:
   push:
