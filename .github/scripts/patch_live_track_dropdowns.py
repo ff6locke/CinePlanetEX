@@ -40,6 +40,11 @@ once("""        p.addListener(object : Player.Listener {
                 refreshLiveOsd()
             }
 
+            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+                val preview = cueGroup.cues.take(3).joinToString(" | ") { it.text?.toString().orEmpty() }
+                netLog("LIVE_CUES count=${cueGroup.cues.size} text=${preview.take(180)}")
+            }
+
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                 for (group in tracks.groups) {
                     val kind = when (group.type) {
