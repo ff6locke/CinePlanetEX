@@ -36,10 +36,10 @@ s = s.replace('        topHud.addView(nativeSpeedBtn)\n', '', 1)
 
 # Replace the complete settings-control attachment block by stable boundaries.
 a = s.find('        topHud.addView(nativeAudioBtn)')
-b = s.find('        topHud.addView(nativeAspectBtn)\\n', a)
+b = s.find('        topHud.addView(nativeAspectBtn)\n', a)
 if a < 0 or b < 0:
     raise SystemExit("Could not locate settings-control attachment boundaries")
-b += len('        topHud.addView(nativeAspectBtn)\\n')
+b += len('        topHud.addView(nativeAspectBtn)\n')
 for required in ("nativeAudioBtn", "nativeVideoBtn", "nativeSubBtn", "nativeAspectBtn"):
     if required not in s[a:b]:
         raise SystemExit(f"Missing {required} in settings-control block")
@@ -58,7 +58,9 @@ s = s[:a] + '''        settingsHud = LinearLayout(this).apply {
         settingsHud.addView(View(this), LinearLayout.LayoutParams(10, 1))
         settingsHud.addView(nativeAspectBtn)
 ''' + s[b:]
-        if (::bottomHud.isInitialized && bottomHud.visibility == View.VISIBLE) {
+
+# Include the lower settings row in DPAD focus traversal.
+once('''        if (::bottomHud.isInitialized && bottomHud.visibility == View.VISIBLE) {
             collectNativeHudButtons(bottomHud, found)
         }
         if (::topHud.isInitialized && topHud.visibility == View.VISIBLE) {
@@ -72,6 +74,7 @@ s = s[:a] + '''        settingsHud = LinearLayout(this).apply {
         if (::topHud.isInitialized && topHud.visibility == View.VISIBLE) {
 ''', "native HUD focus collector")
 
+# Attach the settings row at the bottom, below the main playback row.
 # Attach the settings row at the bottom, below the main playback row.
 once('''        bottomWrapper.addView(episodeScroll)
         bottomWrapper.addView(bottomHud)
