@@ -12,7 +12,7 @@ css_anchor = """    .vod-grid {
     }"""
 css_replacement = css_anchor + """
 
-    /* Keep two complete poster rows visible while browsing VOD titles on TV. */
+    /* Two-row VOD viewport: cap the grid without forcing a fixed-height box. */
     #vodGrid.vod-two-row-window {
       overflow-y: auto;
       overflow-x: hidden;
@@ -22,68 +22,75 @@ css_replacement = css_anchor + """
       scrollbar-width: none;
     }
     #vodGrid.vod-two-row-window::-webkit-scrollbar { display: none; }"""
-if "Keep two complete poster rows visible while browsing VOD titles on TV." not in s:
+if "Two-row VOD viewport: cap the grid without forcing a fixed-height box." not in s:
     if css_anchor not in s:
         raise SystemExit("Could not find .vod-grid CSS anchor")
     s = s.replace(css_anchor, css_replacement, 1)
 
 js_anchor = """    document.addEventListener("focusin", e => {
       if (Date.now() < _userScrollingUntil) return;"""
-js_insert = """    // VOD browsing window: show two poster rows at a time. Focusing row 3
-    // aligns rows 3-4; row 5 aligns rows 5-6, and so on. This keeps the GX1
-    // screen stable instead of slowly scrolling one card at a time.
+js_insert = """    // Two-row VOD viewport. Use max-height only (never a forced height),
+    // so delayed poster loading cannot collapse the grid into a blank strip.
+    function vodGridRows() {
+      const grid = document.getElementById("vodGrid");
+      if (!grid) return null;
+      const cards = Array.from(grid.querySelectorAll(".vod-card"));
+      if (cards.length < 3) return null;
+      const gridTop = grid.getBoundingClientRect().top;
+      const rows = [];
+      let cardHeight = 0;
+      for (const card of cards) {
+        const rect = card.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) continue;
+        const top = Math.round(rect.top - gridTop + grid.scrollTop);
+        let row = rows.find(item => Math.abs(item.top - top) <= 4);
+        if (!row) {
+          row = { top, cards: [] };
+          rows.push(row);
+        }
+        row.cards.push(card);
+        cardHeight = Math.max(cardHeight, rect.height);
+      }
+      rows.sort((a, b) => a.top - b.top);
+      if (rows.length < 3 || !cardHeight) return null;
+      const stride = rows[1].top - rows[0].top;
+      const gap = Math.max(0, stride - cardHeight);
+      return { grid, rows, viewportHeight: cardHeight * 2 + gap };
+    }
+
     function fitVodGridToTwoRows() {
       const grid = document.getElementById("vodGrid");
       if (!grid) return;
-      const cards = Array.from(grid.querySelectorAll(".vod-card"));
-      if (cards.length < 3) {
-        grid.classList.remove("vod-two-row-window");
-        grid.style.height = "";
-        grid.style.maxHeight = "";
+      const measured = vodGridRows();
+      if (!measured) {
+        // Wait for the visible layout/posters to settle before applying a cap.
+        if (grid.querySelectorAll(".vod-card").length < 3) {
+          grid.classList.remove("vod-two-row-window");
+          grid.style.removeProperty("max-height");
+          grid.style.removeProperty("height");
+        }
         return;
       }
-      const gridTop = grid.getBoundingClientRect().top;
-      const rowTops = [];
-      let rowHeight = 0;
-      for (const card of cards) {
-        const top = Math.round(card.getBoundingClientRect().top - gridTop + grid.scrollTop);
-        if (!rowTops.some(v => Math.abs(v - top) <= 3)) {
-          rowTops.push(top);
-          if (!rowHeight) rowHeight = card.getBoundingClientRect().height;
-        }
-      }
-      rowTops.sort((a, b) => a - b);
-      if (rowTops.length < 3 || !rowHeight) return;
-      const rowStride = rowTops[1] - rowTops[0];
-      const rowGap = Math.max(0, rowStride - rowHeight);
-      const visibleHeight = rowHeight * 2 + rowGap;
       grid.classList.add("vod-two-row-window");
-      grid.style.height = visibleHeight + "px";
-      grid.style.maxHeight = visibleHeight + "px";
+      grid.style.removeProperty("height");
+      grid.style.maxHeight = measured.viewportHeight + "px";
     }
 
     function alignVodFocusToRowPair(target) {
-      const grid = document.getElementById("vodGrid");
-      if (!grid || !target || !grid.contains(target)) return;
-      fitVodGridToTwoRows();
-      if (!grid.classList.contains("vod-two-row-window")) return;
-      const cards = Array.from(grid.querySelectorAll(".vod-card"));
-      const tops = [];
-      const gridTop = grid.getBoundingClientRect().top;
-      for (const card of cards) {
-        const top = Math.round(card.getBoundingClientRect().top - gridTop + grid.scrollTop);
-        if (!tops.some(v => Math.abs(v - top) <= 3)) tops.push(top);
-      }
-      tops.sort((a, b) => a - b);
-      const targetTop = Math.round(target.getBoundingClientRect().top - gridTop + grid.scrollTop);
+      const measured = vodGridRows();
+      if (!measured || !target || !measured.grid.contains(target)) return;
+      const { grid, rows } = measured;
+      const targetRect = target.getBoundingClientRect();
+      const targetTop = targetRect.top - grid.getBoundingClientRect().top + grid.scrollTop;
       let rowIndex = 0;
-      for (let i = 0; i < tops.length; i++) {
-        if (tops[i] <= targetTop + 3) rowIndex = i;
+      for (let i = 0; i < rows.length; i++) {
+        if (rows[i].top <= targetTop + 4) rowIndex = i;
       }
       const pairStart = Math.floor(rowIndex / 2) * 2;
-      if (tops[pairStart] !== undefined) {
-        grid.scrollTop = Math.max(0, tops[pairStart] - tops[0]);
-      }
+      const firstTop = rows[0].top;
+      const pairTop = rows[pairStart] && rows[pairStart].top;
+      if (pairTop !== undefined) grid.scrollTop = Math.max(0, pairTop - firstTop);
+      fitVodGridToTwoRows();
     }
 
     document.addEventListener("focusin", e => {
@@ -91,19 +98,27 @@ js_insert = """    // VOD browsing window: show two poster rows at a time. Focus
       if (card) alignVodFocusToRowPair(card);
     }, true);
 
-    window.addEventListener("resize", () => requestAnimationFrame(fitVodGridToTwoRows), { passive: true });
+    window.addEventListener("resize", () => {
+      requestAnimationFrame(() => requestAnimationFrame(fitVodGridToTwoRows));
+    }, { passive: true });
+
     const _vodGridForTwoRows = document.getElementById("vodGrid");
     if (_vodGridForTwoRows && typeof MutationObserver !== "undefined") {
-      const _vodGridObserver = new MutationObserver(() => requestAnimationFrame(fitVodGridToTwoRows));
-      _vodGridObserver.observe(_vodGridForTwoRows, { childList: true, subtree: true });
+      const _vodGridObserver = new MutationObserver(() => {
+        requestAnimationFrame(() => requestAnimationFrame(fitVodGridToTwoRows));
+      });
+      _vodGridObserver.observe(_vodGridForTwoRows, {
+        childList: true, subtree: true,
+        attributes: true, attributeFilter: ["class", "style", "hidden"]
+      });
     }
 
     document.addEventListener("focusin", e => {
       if (Date.now() < _userScrollingUntil) return;"""
-if "VOD browsing window: show two poster rows at a time." not in s:
+if "Two-row VOD viewport. Use max-height only" not in s:
     if js_anchor not in s:
         raise SystemExit("Could not find focusin handler anchor")
     s = s.replace(js_anchor, js_insert, 1)
 
 html.write_text(s, encoding="utf-8")
-print("Configured the VOD title grid to show two rows and scroll in two-row groups for DPAD focus.")
+print("Applied stable two-row VOD scrolling with max-height only and delayed-layout remeasurement.")
