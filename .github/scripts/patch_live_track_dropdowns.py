@@ -40,17 +40,17 @@ once("""        p.addListener(object : Player.Listener {
                 refreshLiveOsd()
             }
 
-            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
-                val preview = cueGroup.cues.take(3).joinToString(" | ") { it.text?.toString().orEmpty() }
-                netLog("LIVE_CUES count=${cueGroup.cues.size} text=${preview.take(180)}")
-            }
-
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                 for (group in tracks.groups) {
-                    if (group.type != C.TRACK_TYPE_TEXT) continue
+                    val kind = when (group.type) {
+                        C.TRACK_TYPE_AUDIO -> "音轨"
+                        C.TRACK_TYPE_TEXT -> "字幕"
+                        C.TRACK_TYPE_VIDEO -> "画质"
+                        else -> continue
+                    }
                     for (i in 0 until group.length) {
                         val f = group.getTrackFormat(i)
-                        netLog("LIVE_SUB_TRACK lang=${f.language ?: "-"} label=${f.label ?: "-"} mime=${f.sampleMimeType ?: "-"} supported=${group.isTrackSupported(i)} selected=${group.isTrackSelected(i)}")
+                        netLog("LIVE_TRACK kind=$kind lang=${f.language ?: "-"} label=${f.label ?: "-"} id=${f.id ?: "-"} supported=${group.isTrackSupported(i)} selected=${group.isTrackSelected(i)}")
                     }
                 }
             }
