@@ -4,6 +4,16 @@ from pathlib import Path
 root = Path(os.environ.get("GRADLE_DIR") or os.environ["PROJECT_ROOT"])
 main = root / "app/src/main/java/com/cineplanetex/oktv/MainActivity.kt"
 s = main.read_text(encoding="utf-8")
+def once(old, new, label):
+    global s
+    if old not in s:
+        raise SystemExit(f"Could not locate {label}")
+    s = s.replace(old, new, 1)
+
+once("    private val liveCtrlBtns = mutableListOf<TextView>()\\n",
+     "    private val liveCtrlBtns = mutableListOf<TextView>()\\n    private var liveTrackPopup: android.widget.PopupMenu? = null\\n",
+     "live track popup state")
+
 
 old_actions = '''        val actions: List<Pair<String, () -> Unit>> = listOf(
             "上一台" to { liveStep(-1) },
@@ -135,11 +145,19 @@ replacement = '''    // Independent dropdown selectors for live video quality, a
                 true
             }
         }
-        popup.setOnDismissListener { anchor.requestFocus() }
+        liveTrackPopup = popup
+        popup.setOnDismissListener {
+            if (liveTrackPopup === popup) liveTrackPopup = null
+            anchor.requestFocus()
+        }
         popup.show()
     }
 
 '''
 s = s[:start] + replacement + s[end:]
+
+once("    private fun handleLiveFsKey(code: Int): Boolean {\\n        val menuOpen = liveMenuList?.visibility == View.VISIBLE",
+     "    private fun handleLiveFsKey(code: Int): Boolean {\\n        if (liveTrackPopup?.isShowing == true) return false\\n        val menuOpen = liveMenuList?.visibility == View.VISIBLE",
+     "live popup DPAD dispatch")
 main.write_text(s, encoding="utf-8")
 print("Added independent live dropdowns for video quality, audio tracks and subtitles.")
