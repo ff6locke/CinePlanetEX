@@ -79,7 +79,7 @@ once("""                val item = MediaItem.Builder()
                 } catch (e: Exception) {
                     netLog("LIVE headers parse failed: ${e.message}")
                 }
-                liveHeaders.putIfAbsent("User-Agent", "okhttp/3.15")
+                if (!liveHeaders.containsKey("User-Agent")) liveHeaders["User-Agent"] = "okhttp/3.15"
                 val liveHttpClient = okhttp3.OkHttpClient.Builder()
                     .followRedirects(true)
                     .followSslRedirects(true)
