@@ -41,14 +41,15 @@ replacement = """    // Reuse focusable-element geometry between rapid DPAD repe
             subtree: true,
             childList: true,
             attributes: true,
-            attributeFilter: ["class", "style", "hidden", "aria-hidden", "disabled", "tabindex"]
+            attributeFilter: ["hidden", "aria-hidden", "aria-expanded", "disabled", "tabindex"]
           });
         }
       }
       if (viewportChanged) _tvFocusCacheDirty = true;
 
-      // A short TTL also catches CSS/class-driven visibility changes without
-      // doing a full DOM/layout scan for every repeated remote-key event.
+      // Keep class/style changes out of the observer: focus highlighting itself
+      // toggles these attributes on every DPAD move and was invalidating the
+      // cache continuously. The TTL still catches CSS-driven layout changes.
       if (!_tvFocusCacheDirty && now - _tvFocusCacheAt < 600) return _tvFocusCache;
 
       ensureTvFocusableSemantics(root);
