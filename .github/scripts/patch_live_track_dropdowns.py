@@ -18,6 +18,19 @@ once("""    private val liveCtrlBtns = mutableListOf<TextView>()
 """, "live track popup state")
 
 
+once("""        val pv = PlayerView(this).apply {
+            useController = false
+            isFocusable = false
+            isFocusableInTouchMode = false
+        }""",
+     """        val pv = PlayerView(this).apply {
+            useController = false
+            isFocusable = false
+            isFocusableInTouchMode = false
+            // Keep embedded live subtitles visible over the video surface.
+            subtitleView?.visibility = View.VISIBLE
+        }""", "live subtitle overlay visibility")
+
 once("""        p.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 updateLivePlayBtn()
@@ -25,6 +38,10 @@ once("""        p.addListener(object : Player.Listener {
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 refreshLiveOsd()
+            }
+
+            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+                netLog("LIVE_CUES count=${cueGroup.cues.size}")
             }
 
             override fun onPlayerError(error: PlaybackException) {""",
