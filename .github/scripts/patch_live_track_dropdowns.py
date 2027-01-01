@@ -14,6 +14,7 @@ once("""    private val liveCtrlBtns = mutableListOf<TextView>()
 """,
      """    private val liveCtrlBtns = mutableListOf<TextView>()
     private var liveTrackPopup: android.widget.PopupMenu? = null
+    private var liveTrackPopupOpen = false
 """, "live track popup state")
 
 
@@ -148,7 +149,9 @@ replacement = '''    // Independent dropdown selectors for live video quality, a
             }
         }
         liveTrackPopup = popup
+        liveTrackPopupOpen = true
         popup.setOnDismissListener {
+            liveTrackPopupOpen = false
             if (liveTrackPopup === popup) liveTrackPopup = null
             anchor.requestFocus()
         }
@@ -161,7 +164,7 @@ s = s[:start] + replacement + s[end:]
 once("""    private fun handleLiveFsKey(code: Int): Boolean {
         val menuOpen = liveMenuList?.visibility == View.VISIBLE""",
      """    private fun handleLiveFsKey(code: Int): Boolean {
-        if (liveTrackPopup?.isShowing == true) return false
+        if (liveTrackPopupOpen) return false
         val menuOpen = liveMenuList?.visibility == View.VISIBLE""",
      "live popup DPAD dispatch")
 
