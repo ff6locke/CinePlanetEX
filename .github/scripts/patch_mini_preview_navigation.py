@@ -20,7 +20,7 @@ new = '''    private val hideHudRunnable = Runnable {
         if (::nativePlayerContainer.isInitialized && nativePlayerContainer.visibility == View.VISIBLE) {'''
 if old not in s:
     print("Mini-player navigation patch skipped: current source layout mismatch — Could not locate HUD hide runnable")
-        raise SystemExit(0)
+    raise SystemExit(0)
 s = s.replace(old, new, 1)
 
 old = '''    private fun showPlayerHudTemporarily(autoHideMs: Long = 5000L, showEpisodes: Boolean = false) {
@@ -33,7 +33,7 @@ new = '''    private fun showPlayerHudTemporarily(autoHideMs: Long = 5000L, show
         if (!::topHud.isInitialized) return'''
 if old not in s:
     print("Mini-player navigation patch skipped: current source layout mismatch — Could not locate HUD show function")
-        raise SystemExit(0)
+    raise SystemExit(0)
 s = s.replace(old, new, 1)
 
 # Make the mini player a focusable target, with a clear visual focus ring.
@@ -66,7 +66,7 @@ new = '''            isFocusable = true
                 }'''
 if old not in s:
     print("Mini-player navigation patch skipped: current source layout mismatch — Could not locate native player container touch handler")
-        raise SystemExit(0)
+    raise SystemExit(0)
 s = s.replace(old, new, 1)
 
 # PlayerView receives touch events before its parent, so restore here too.
@@ -84,7 +84,7 @@ new = '''            setOnTouchListener { _, event ->
             }'''
 if old not in s:
     print("Mini-player navigation patch skipped: current source layout mismatch — Could not locate PlayerView touch handler")
-        raise SystemExit(0)
+    raise SystemExit(0)
 s = s.replace(old, new, 1)
 
 # Explicitly clear every overlay and hand focus back to the VOD page.
@@ -111,7 +111,7 @@ new = '''        miniPreviewActive = true
         val parentGroup = nativePlayerContainer.parent as? android.view.ViewGroup'''
 if old not in s:
     print("Mini-player navigation patch skipped: current source layout mismatch — Could not locate mini-preview activation block")
-        raise SystemExit(0)
+    raise SystemExit(0)
 s = s.replace(old, new, 1)
 
 # On restore, clear mini focus decoration and return focus to the full-screen player.
@@ -122,7 +122,7 @@ new = '''        miniPreviewActive = false
         lp.width = FrameLayout.LayoutParams.MATCH_PARENT'''
 if old not in s:
     print("Mini-player navigation patch skipped: current source layout mismatch — Could not locate mini-preview restore block")
-        raise SystemExit(0)
+    raise SystemExit(0)
 s = s.replace(old, new, 1)
 
 old = '''        nativePlayerContainer.bringToFront()
@@ -136,7 +136,7 @@ new = '''        nativePlayerContainer.bringToFront()
         showPlayerHudTemporarily(2800L, showEpisodes = false)'''
 if old not in s:
     print("Mini-player navigation patch skipped: current source layout mismatch — Could not locate fullscreen focus restore block")
-        raise SystemExit(0)
+    raise SystemExit(0)
 s = s.replace(old, new, 1)
 
 # While in mini mode, do not route DPAD/media keys into playback. Only OK/Enter
@@ -188,7 +188,7 @@ replacement = '''    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (liveFsActive && event.action == KeyEvent.ACTION_DOWN) {'''
 if needle not in s:
     print("Mini-player navigation patch skipped: current source layout mismatch — Could not locate dispatchKeyEvent start")
-        raise SystemExit(0)
+    raise SystemExit(0)
 s = s.replace(needle, replacement, 1)
 
 # Do not classify the visible mini player as a fullscreen playback session.
@@ -198,7 +198,7 @@ new = '''        val isFullscreenActive = (::nativePlayerContainer.isInitialized
             (::webFullscreenContainer.isInitialized && webFullscreenContainer.visibility == View.VISIBLE)'''
 if old not in s:
     print("Mini-player navigation patch skipped: current source layout mismatch — Could not locate fullscreen-active condition")
-        raise SystemExit(0)
+    raise SystemExit(0)
 s = s.replace(old, new, 1)
 
 main.write_text(s, encoding="utf-8")
