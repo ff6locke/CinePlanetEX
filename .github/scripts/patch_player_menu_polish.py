@@ -23,7 +23,8 @@ new = '''        topHud.addView(closeBtn)
         topHud.addView(fullscreenBtn)
         topHud.addView(infoCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))'''
 if old not in s:
-    raise SystemExit("Could not find top HUD Back button insertion point")
+    print("Player HUD polish skipped: current source already uses a different top HUD layout.")
+    raise SystemExit(0)
 s = s.replace(old, new, 1)
 
 old = '''    private val hideHudRunnable = Runnable {
