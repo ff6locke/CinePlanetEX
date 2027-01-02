@@ -38,7 +38,7 @@ def once(old, new, label):
 # Do not require its old status fields to exist in newer MainActivity versions.
 import re
 if "private var liveTrackPopup: android.widget.PopupMenu? = null" not in s:
-    match = re.search(r"^([ \\t]*)private val liveCtrlBtns\\s*=.*$", s, re.M)
+    match = re.search(r"^([ \t]*)private val liveCtrlBtns\s*=.*$", s, re.M)
     if not match:
         raise SystemExit("Could not locate live control button field")
     indent = match.group(1)
