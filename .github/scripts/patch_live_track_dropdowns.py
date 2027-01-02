@@ -34,19 +34,16 @@ def once(old, new, label):
         raise SystemExit(f"Could not locate {label}")
     s = s.replace(old, new, 1)
 
-once("""    private val liveCtrlBtns = mutableListOf<TextView>()
-""",
-     """    private val liveCtrlBtns = mutableListOf<TextView>()
-    private var liveSubtitleStatusTv: TextView? = null
-    private var liveSourceProbeStatus: String = "直播源：等待检测"
-""", "subtitle status field")
-
-once("""    private val liveCtrlBtns = mutableListOf<TextView>()
-""",
-     """    private val liveCtrlBtns = mutableListOf<TextView>()
-    private var liveTrackPopup: android.widget.PopupMenu? = null
-    private var liveTrackPopupOpen = false
-""", "live track popup state")
+# The diagnostic subtitle overlay is removed at the end of this patch.
+# Do not require its old status fields to exist in newer MainActivity versions.
+import re
+if "private var liveTrackPopup: android.widget.PopupMenu? = null" not in s:
+    match = re.search(r"^([ \\t]*)private val liveCtrlBtns\\s*=.*$", s, re.M)
+    if not match:
+        raise SystemExit("Could not locate live control button field")
+    indent = match.group(1)
+    insert_at = match.end()
+    s = s[:insert_at] + "\\n" + indent + "private var liveTrackPopup: android.widget.PopupMenu? = null" + "\\n" + indent + "private var liveTrackPopupOpen = false" + s[insert_at:]
 
 
 once("""        liveNetTv = net""",
