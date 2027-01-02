@@ -237,7 +237,19 @@ replacement = '''    private fun liveTrackLanguage(language: String?, label: Str
             actions.add(action)
         }
 
-        val currentGroups = p.currentTracks.groups.filter { it.type == trackType }
+        val allCurrentGroups = p.currentTracks.groups.filter { it.type == trackType }
+        // When a DVB subtitle stream is present, expose its multilingual DVB track
+        // rather than the unrelated CEA-608 compatibility entry from the same transport stream.
+        val currentGroups = if (trackType == C.TRACK_TYPE_TEXT) {
+            val dvbGroups = allCurrentGroups.filter { group ->
+                (0 until group.length).any { i ->
+                    group.getTrackFormat(i).sampleMimeType == "application/dvbsubs"
+                }
+            }
+            if (dvbGroups.isNotEmpty()) dvbGroups else allCurrentGroups
+        } else {
+            allCurrentGroups
+        }
         val selectedTrackExists = currentGroups.any { group ->
             (0 until group.length).any { group.isTrackSelected(it) }
         }
