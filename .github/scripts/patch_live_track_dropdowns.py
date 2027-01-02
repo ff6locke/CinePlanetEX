@@ -42,6 +42,45 @@ listener_end = s.find("\n        })", listener_start)
 if listener_end < 0:
     raise SystemExit("Could not locate end of live player listener")
 listener_body = s[listener_start:listener_end]
+error_handler_old = """            override fun onPlayerError(error: PlaybackException) {
+                netLog("LIVEFS error ${error.errorCodeName}")
+                val failed = liveErrorUrl
+                if (failed.isNotEmpty()) {
+                    liveErrorUrl = ""
+                    webView.evaluateJavascript("window.__onNativeLiveFailed && window.__onNativeLiveFailed(${JSONObject.quote(failed)}, ${liveMenuList?.visibility == View.VISIBLE});", null)
+                }
+            }"""
+error_handler_new = """            override fun onPlayerError(error: PlaybackException) {
+                val causes = generateSequence<Throwable>(error) { it.cause }
+                    .take(6)
+                    .mapIndexed { index, cause -> "$index:${cause.javaClass.name}:${cause.message ?: ""}" }
+                    .joinToString(" <- ")
+                val stack = error.stackTrace.take(8)
+                    .joinToString(" | ") { "${it.className}.${it.methodName}:${it.lineNumber}" }
+                netLog("LIVEFS error ${error.errorCodeName} code=${error.errorCode} message=${error.message} causes=$causes stack=$stack")
+
+                // A Media3 runtime-check failure may be caused by a subtitle/render track.
+                // Keep the channel available instead of treating it as a dead stream URL.
+                if (error.errorCode == PlaybackException.ERROR_CODE_FAILED_RUNTIME_CHECK) {
+                    val failed = liveErrorUrl
+                    liveErrorUrl = ""
+                    netLog("LIVEFS keep-channel runtime-check url=${failed.take(120)}")
+                    liveOsd?.text = "播放器内部错误，频道未标记失效"
+                    liveOsd?.visibility = View.VISIBLE
+                    return
+                }
+
+                val failed = liveErrorUrl
+                if (failed.isNotEmpty()) {
+                    liveErrorUrl = ""
+                    webView.evaluateJavascript("window.__onNativeLiveFailed && window.__onNativeLiveFailed(${JSONObject.quote(failed)}, ${liveMenuList?.visibility == View.VISIBLE});", null)
+                }
+            }"""
+if error_handler_old in listener_body:
+    listener_body = listener_body.replace(error_handler_old, error_handler_new, 1)
+    s = s.replace(error_handler_old, error_handler_new, 1)
+elif "LIVEFS keep-channel runtime-check" not in listener_body:
+    raise SystemExit("Could not locate original live onPlayerError handler")
 if "onCues(" not in listener_body:
     cue_callback = """            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
                 val preview = cueGroup.cues.take(4).joinToString(" | ") { cue ->
