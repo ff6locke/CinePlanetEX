@@ -113,7 +113,10 @@ if "LIVE_FORMAT" not in listener_body:
                     for (i in 0 until group.length) {
                         val f = group.getTrackFormat(i)
                         val initBytes = f.initializationData.sumOf { it.size }
-                        netLog("LIVE_FORMAT text index=$i lang=${f.language} label=${f.label} id=${f.id} mime=${f.sampleMimeType} codecs=${f.codecs} initBytes=$initBytes supported=${group.isTrackSupported(i)} selected=${group.isTrackSelected(i)}")
+                        val initHex = f.initializationData.joinToString("|") { bytes ->
+                            bytes.joinToString("") { byte -> "%02X".format(byte.toInt() and 0xFF) }
+                        }
+                        netLog("LIVE_FORMAT text index=$i lang=${f.language} label=${f.label} id=${f.id} mime=${f.sampleMimeType} codecs=${f.codecs} initBytes=$initBytes initHex=$initHex supported=${group.isTrackSupported(i)} selected=${group.isTrackSelected(i)}")
                     }
                 }
             }
