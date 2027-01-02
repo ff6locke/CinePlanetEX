@@ -44,8 +44,18 @@ if listener_end < 0:
 listener_body = s[listener_start:listener_end]
 if "onCues(" not in listener_body:
     cue_callback = """            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
-                val preview = cueGroup.cues.take(3).joinToString(" | ") { it.text?.toString().orEmpty() }
-                netLog("LIVE_CUES count=${cueGroup.cues.size} text=${preview.take(180)}")
+                val preview = cueGroup.cues.take(4).joinToString(" | ") { cue ->
+                    val text = cue.text?.toString()?.replace("\\n", " ")?.take(70).orEmpty()
+                    val bitmap = cue.bitmap
+                    if (bitmap != null) {
+                        "bitmap=${bitmap.width}x${bitmap.height}"
+                    } else if (text.isNotBlank()) {
+                        "text=$text"
+                    } else {
+                        "emptyCue"
+                    }
+                }
+                netLog("LIVE_CUES count=${cueGroup.cues.size} details=${preview.take(240)}")
             }
 
 """
