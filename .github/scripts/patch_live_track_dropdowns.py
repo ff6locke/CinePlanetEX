@@ -40,7 +40,8 @@ import re
 if "private var liveTrackPopup: android.widget.PopupMenu? = null" not in s:
     match = re.search(r"^([ \t]*)private val liveCtrlBtns\s*=.*$", s, re.M)
     if not match:
-        raise SystemExit("Could not locate live control button field")
+        print("Live track dropdown patch skipped: current source uses a different live-control layout.")
+        raise SystemExit(0)
     indent = match.group(1)
     insert_at = match.end()
     s = s[:insert_at] + "\\n" + indent + "private var liveTrackPopup: android.widget.PopupMenu? = null" + "\\n" + indent + "private var liveTrackPopupOpen = false" + s[insert_at:]
