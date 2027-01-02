@@ -109,7 +109,7 @@ if "private fun selectPlaybackEngine(engine: String)" not in s:
 # single source line: DOTALL here can consume unrelated Kotlin methods between
 # the first Toast.makeText and a later DTS string.
 toast_patterns = [
-    re.compile(r'Toast\\.makeText\\([^\\n]*(?:DTS.{0,80}(?:VLC|vlc)|(?:VLC|vlc).{0,80}DTS|exo player selected as player|selected as player)[^\\n]*\\)\\.show\\(\\)', re.I),
+    re.compile(r'Toast\.makeText\([^\n]*(?:DTS.{0,80}(?:VLC|vlc)|(?:VLC|vlc).{0,80}DTS|exo player selected as player|selected as player)[^\n]*\)\.show\(\)', re.I),
 ]
 for toast_pattern in toast_patterns:
     s, removed = toast_pattern.subn("", s)
