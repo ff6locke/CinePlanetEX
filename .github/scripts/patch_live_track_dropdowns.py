@@ -14,6 +14,21 @@ if old_qr_sig in s:
     s = s.replace(old_qr_sig, new_qr_sig, 1)
 elif "fun startCloudQrLogin(provider: String): String = try {" not in s:
     raise SystemExit("Could not locate startCloudQrLogin return-try signature")
+# The expression-bodied QR method no longer needs the extra function-closing brace.
+old_qr_end = """            }
+
+        }
+
+        @JavascriptInterface
+        fun pollCloudQrLogin"""
+new_qr_end = """            }
+
+        @JavascriptInterface
+        fun pollCloudQrLogin"""
+if old_qr_end in s:
+    s = s.replace(old_qr_end, new_qr_end, 1)
+elif "fun pollCloudQrLogin" not in s:
+    raise SystemExit("Could not locate cloud QR method end")
 def once(old, new, label):
     global s
     if old not in s:
