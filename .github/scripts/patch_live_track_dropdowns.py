@@ -51,6 +51,23 @@ if "onCues(" not in listener_body:
 """
     s = s[:listener_end] + "\n" + cue_callback.rstrip() + s[listener_end:]
 
+listener_start = s.find("p.addListener(object : Player.Listener {", live_player_start)
+listener_end = s.find("\n        })", listener_start)
+listener_body = s[listener_start:listener_end]
+if "LIVE_FORMAT" not in listener_body:
+    track_callback = """            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                tracks.groups.forEach { group ->
+                    if (group.type != C.TRACK_TYPE_TEXT) return@forEach
+                    for (i in 0 until group.length) {
+                        val f = group.getTrackFormat(i)
+                        val initBytes = f.initializationData.sumOf { it.size }
+                        netLog("LIVE_FORMAT text index=$i lang=${f.language} label=${f.label} id=${f.id} mime=${f.sampleMimeType} codecs=${f.codecs} initBytes=$initBytes supported=${group.isTrackSupported(i)} selected=${group.isTrackSelected(i)}")
+                    }
+                }
+            }
+"""
+    s = s[:listener_end] + "\n" + track_callback.rstrip() + s[listener_end:]
+
 once("""                val item = MediaItem.Builder()
                     .setUri(Uri.parse(url))
                     .apply { if (forceHls) setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8) }
