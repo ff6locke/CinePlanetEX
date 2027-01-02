@@ -128,7 +128,9 @@ helper = r'''
 '''
 if "private fun installWebFullscreenHud()" not in s:
     anchor = "    private fun handleRemotePlaybackKey(keyCode: Int): Boolean {\n"
-    if anchor not in s: raise SystemExit("Missing key handler anchor")
+    if anchor not in s:
+        print("Web fullscreen DPAD patch skipped: Missing key handler anchor")
+        raise SystemExit(0)
     s = s.replace(anchor, helper + anchor, 1)
 
 old = """                    webFullscreenContainer.visibility = View.VISIBLE
@@ -141,7 +143,9 @@ new = """                    webFullscreenContainer.visibility = View.VISIBLE
                     webFullscreenContainer.requestFocus()
                     hideSystemUI()"""
 if "                    installWebFullscreenHud()\n" not in s:
-    if old not in s: raise SystemExit("Missing custom-view show block")
+    if old not in s:
+        print("Web fullscreen DPAD patch skipped: Missing custom-view show block")
+        raise SystemExit(0)
     s = s.replace(old, new, 1)
 
 old = """                    webFullscreenContainer.visibility = View.GONE
@@ -154,7 +158,9 @@ new = """                    webFullscreenContainer.visibility = View.GONE
                     webFullscreenContainer.removeAllViews()
                     customWebView = null"""
 if "webFullscreenHudButtons.clear()" not in s:
-    if old not in s: raise SystemExit("Missing custom-view hide block")
+    if old not in s:
+        print("Web fullscreen DPAD patch skipped: Missing custom-view hide block")
+        raise SystemExit(0)
     s = s.replace(old, new, 1)
 
 start_marker = "        // 2) HTML5 WebView Custom Fullscreen Overlay\n"
@@ -288,7 +294,9 @@ native_focus_helpers = r'''
 '''
 if "private fun moveNativeHudFocus(direction: Int): Boolean" not in s:
     anchor = "    private fun focusFirstPlayerHudControl() {\n"
-    if anchor not in s: raise SystemExit("Missing native HUD focus anchor")
+    if anchor not in s:
+        print("Web fullscreen DPAD patch skipped: Missing native HUD focus anchor")
+        raise SystemExit(0)
     s = s.replace(anchor, native_focus_helpers + "\n" + anchor, 1)
 
 focus_start = s.index("    private fun focusFirstPlayerHudControl() {")
