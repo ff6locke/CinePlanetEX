@@ -79,6 +79,9 @@ error_handler_new = """            override fun onPlayerError(error: PlaybackExc
 if error_handler_old in listener_body:
     listener_body = listener_body.replace(error_handler_old, error_handler_new, 1)
     s = s.replace(error_handler_old, error_handler_new, 1)
+    listener_start = s.find("p.addListener(object : Player.Listener {", live_player_start)
+    listener_end = s.find("\n        })", listener_start)
+    listener_body = s[listener_start:listener_end]
 elif "LIVEFS keep-channel runtime-check" not in listener_body:
     raise SystemExit("Could not locate original live onPlayerError handler")
 if "onCues(" not in listener_body:
