@@ -227,7 +227,7 @@ once("""                val item = MediaItem.Builder()
                                 val buffer = ByteArray(512)
                                 val count = if (input != null) input.use { it.read(buffer) } else -1
                                 val bytes = if (count > 0) buffer.copyOf(count) else ByteArray(0)
-                                val prefix = String(bytes, Charsets.UTF_8).trimStart('\uFEFF', ' ', '\r', '\n')
+                                val prefix = String(bytes, Charsets.UTF_8).trimStart { it.code == 0xFEFF || it == ' ' || it.code == 13 || it.code == 10 }
                                 val tsSync = bytes.size > 376 &&
                                     (bytes[0].toInt() and 0xFF) == 0x47 &&
                                     (bytes[188].toInt() and 0xFF) == 0x47 &&
