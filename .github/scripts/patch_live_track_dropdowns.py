@@ -31,19 +31,22 @@ once("""        val pv = PlayerView(this).apply {
             subtitleView?.visibility = View.VISIBLE
         }""", "live subtitle overlay visibility")
 
-listener_start = s.find("        p.addListener(object : Player.Listener {")
+live_player_start = s.find("    private fun ensureLivePlayer(): ExoPlayer {")
+if live_player_start < 0:
+    raise SystemExit("Could not locate ensureLivePlayer()")
+listener_start = s.find("p.addListener(object : Player.Listener {", live_player_start)
 if listener_start < 0:
     raise SystemExit("Could not locate live player listener")
-# Match the callback by its signature, independent of indentation and intervening callbacks.
+# Limit matching to the ensureLivePlayer listener, not an earlier VOD listener.
 import re
 listener_body_start = s.find("\n", listener_start) + 1
-tracks_match = re.search(r"(?m)^\s*override fun onTracksChanged\(tracks: androidx\.media3\.common\.Tracks\)\s*\{", s[listener_body_start:])
-if not tracks_match:
-    raise SystemExit("Could not locate onTracksChanged after live player listener")
-tracks_pos = listener_body_start + tracks_match.start()
-listener_end = s.find("\n        })", tracks_pos)
+listener_end = s.find("\n        })", listener_start)
 if listener_end < 0:
     raise SystemExit("Could not locate end of live player listener")
+tracks_match = re.search(r"override\s+fun\s+onTracksChanged\s*\(\s*tracks\s*:\s*androidx\.media3\.common\.Tracks\s*\)", s[listener_body_start:listener_end])
+if not tracks_match:
+    raise SystemExit("Could not locate onTracksChanged inside ensureLivePlayer()")
+tracks_pos = listener_body_start + tracks_match.start()
 if "override fun onCues(cueGroup:" not in s[listener_body_start:listener_end]:
     cue_callback = """            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
                 val preview = cueGroup.cues.take(3).joinToString(" | ") { it.text?.toString().orEmpty() }
