@@ -4,6 +4,16 @@ from pathlib import Path
 root = Path(os.environ.get("GRADLE_DIR") or os.environ["PROJECT_ROOT"])
 main = root / "app/src/main/java/com/cineplanetex/oktv/MainActivity.kt"
 s = main.read_text(encoding="utf-8")
+
+# Kotlin compiler rejects the block-body return-try form in the cloud QR bridge
+# on the current toolchain. Use an expression body; preserve all branches.
+old_qr_sig = """        fun startCloudQrLogin(provider: String): String {
+            return try {"""
+new_qr_sig = """        fun startCloudQrLogin(provider: String): String = try {"""
+if old_qr_sig in s:
+    s = s.replace(old_qr_sig, new_qr_sig, 1)
+elif "fun startCloudQrLogin(provider: String): String = try {" not in s:
+    raise SystemExit("Could not locate startCloudQrLogin return-try signature")
 def once(old, new, label):
     global s
     if old not in s:
