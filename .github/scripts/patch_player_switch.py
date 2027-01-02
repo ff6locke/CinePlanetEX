@@ -103,5 +103,15 @@ if "private fun selectPlaybackEngine(engine: String)" not in s:
         raise SystemExit("Could not locate native playback controls for engine switch method")
     s = s.replace(method_anchor, method + method_anchor, 1)
 
+# Suppress the player-selection confirmation toasts requested for CinePlanetEX.
+# Keep genuine playback errors and other user feedback intact.
+toast_patterns = [
+    re.compile(r'Toast\\.makeText\\(.*?(?:DTS.{0,80}(?:VLC|vlc)|(?:VLC|vlc).{0,80}DTS|exo player selected as player|selected as player).*?\\)\\.show\\(\\)', re.I | re.S),
+]
+for toast_pattern in toast_patterns:
+    s, removed = toast_pattern.subn("", s)
+    if removed:
+        print(f"Removed {removed} unwanted player-selection toast(s)")
+
 main.write_text(s, encoding="utf-8")
 print("Added EXO/VLC session selector; audio-track changes no longer change the selected engine.")
