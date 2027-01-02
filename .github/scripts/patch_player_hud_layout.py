@@ -5,6 +5,12 @@ root = Path(os.environ.get("GRADLE_DIR") or os.environ["PROJECT_ROOT"])
 main = root / "app/src/main/java/com/cineplanetex/oktv/MainActivity.kt"
 s = main.read_text(encoding="utf-8")
 
+# This legacy HUD rewrite only applies to the older native bottomHud layout.
+# Newer source revisions use a different player HUD; leave them untouched.
+if "    private lateinit var bottomHud: LinearLayout\n" not in s:
+    print("Player HUD layout patch skipped: current source uses a different HUD structure.")
+    raise SystemExit(0)
+
 def once(old, new, label):
     global s
     if old not in s:
@@ -60,15 +66,12 @@ s = s[:a] + '''        settingsHud = LinearLayout(this).apply {
 ''' + s[b:]
 
 # Include the lower settings row in DPAD focus traversal.
-# Focus collection differs between source revisions. The controls are explicitly focusable
-# and remain inside the native player container's normal descendant focus tree.
 for control in ("nativeAudioBtn", "nativeVideoBtn", "nativeSubBtn", "nativeAspectBtn"):
     marker = f"        settingsHud.addView({control})"
     if marker not in s:
         raise SystemExit(f"Missing {control} in lower HUD row")
     s = s.replace(marker, f"        {control}.isFocusable = true\n        {control}.isFocusableInTouchMode = true\n" + marker, 1)
 
-# Attach the settings row at the bottom, below the main playback row.
 # Attach the settings row at the bottom, below the main playback row.
 once('''        bottomWrapper.addView(episodeScroll)
         bottomWrapper.addView(bottomHud)
