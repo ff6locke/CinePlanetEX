@@ -42,8 +42,8 @@ elif new_fetch_text not in s:
     # Match the call line itself and preserve its indentation.
     import re
     s, changed = re.subn(
-        r"(?m)^(\s*)liveHttpClient\.newCall\(request\)\.execute\(\)\.use \{ response ->$",
-        r"\1return liveHttpClient.newCall(request).execute().use { response ->",
+        r"liveHttpClient\.newCall\(request\)\.execute\(\)\.use\s*\{\s*response\s*->",
+        r"return liveHttpClient.newCall(request).execute().use { response ->",
         s,
         count=1
     )
