@@ -47,18 +47,6 @@ if "private var liveTrackPopup: android.widget.PopupMenu? = null" not in s:
     s = s[:insert_at] + "\n" + indent + "private var liveTrackPopup: android.widget.PopupMenu? = null" + "\n" + indent + "private var liveTrackPopupOpen = false" + s[insert_at:]
 
 
-once("""        liveNetTv = net""",
-     """        liveNetTv = net
-        val subtitleStatus = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 13f
-            setBackgroundColor(Color.parseColor("#AA000000"))
-            setPadding(12, 7, 12, 7)
-            visibility = View.GONE
-        }
-        c.addView(subtitleStatus, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { setMargins(20, 20, 20, 0) })
-        liveSubtitleStatusTv = subtitleStatus""", "subtitle status overlay")
-
 once("""        val pv = PlayerView(this).apply {
             useController = false
             isFocusable = false
@@ -625,16 +613,18 @@ once("""        val p = ExoPlayer.Builder(this)
 s = s.replace(".experimentalParseSubtitlesDuringExtraction(true)",
               ".experimentalParseSubtitlesDuringExtraction(false)", 1)
 
-# Keep the subtitle status TextView and its backing fields valid, but never
-# expose internal probe/track diagnostics on the live video surface.
-# netLog() remains available for troubleshooting.
+# Remove the internal live probe/subtitle status overlay and all UI references.
+# Track discovery, selection, cue delivery, and netLog diagnostics remain intact.
 import re
 s = re.sub(
-    r'^\s*liveSubtitleStatusTv\?\.visibility = View\.VISIBLE\s*\n',
+    r'\\s*else if \\(liveSubtitleStatusTv\\?\\.visibility == View\\.VISIBLE\\) \\{.*?\\n\\s*\\}',
     '',
     s,
-    flags=re.M
+    flags=re.S
 )
+s = re.sub(r'^\\s*liveSubtitleStatusTv\\?\\.text = .*?\\n', '', s, flags=re.M)
+s = re.sub(r'^\\s*liveSubtitleStatusTv\\?\\.visibility = .*?\\n', '', s, flags=re.M)
+s = re.sub(r'^\\s*liveSourceProbeStatus = .*?\\n', '', s, flags=re.M)
 
 main.write_text(s, encoding="utf-8")
 print("Added independent live dropdowns for video quality, audio tracks and subtitles.")
