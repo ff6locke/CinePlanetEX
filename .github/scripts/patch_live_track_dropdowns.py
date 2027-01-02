@@ -38,7 +38,17 @@ new_fetch_text = """                                return liveHttpClient.newCal
 if old_fetch_text in s:
     s = s.replace(old_fetch_text, new_fetch_text, 1)
 elif new_fetch_text not in s:
-    raise SystemExit("Could not locate HLS fetchText return block")
+    # The generated Kotlin indentation can vary between source revisions.
+    # Match the call line itself and preserve its indentation.
+    import re
+    s, changed = re.subn(
+        r"(?m)^(\\s*)liveHttpClient\\.newCall\\(request\\)\\.execute\\(\\)\\.use \\{ response ->$",
+        r"\\1return liveHttpClient.newCall(request).execute().use { response ->",
+        s,
+        count=1
+    )
+    if changed != 1:
+        raise SystemExit("Could not locate HLS fetchText response call")
 def once(old, new, label):
     global s
     if old not in s:
