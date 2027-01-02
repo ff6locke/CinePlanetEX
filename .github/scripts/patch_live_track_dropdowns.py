@@ -159,11 +159,7 @@ once("""                val item = MediaItem.Builder()
                 p.setMediaItem(item)
                 p.prepare()
                 p.playWhenReady = true""",
-     """                val item = MediaItem.Builder()
-                    .setUri(Uri.parse(url))
-                    .apply { if (forceHls) setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8) }
-                    .build()
-                // Live playlists and their child manifests/segments need the same request headers.
+     """                // Keep the original channel headers for both probing and playback.
                 val liveHeaders = linkedMapOf<String, String>()
                 try {
                     val obj = JSONObject(headersJson?.takeIf { it.isNotBlank() } ?: "{}")
@@ -180,22 +176,112 @@ once("""                val item = MediaItem.Builder()
                 val liveHttpClient = okhttp3.OkHttpClient.Builder()
                     .followRedirects(true)
                     .followSslRedirects(true)
-                    .connectTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
-                    .readTimeout(45, java.util.concurrent.TimeUnit.SECONDS)
+                    .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
                     .retryOnConnectionFailure(true)
                     .build()
                 val liveHttpFactory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(liveHttpClient)
                     .setUserAgent(liveHeaders["User-Agent"] ?: "okhttp/3.15")
                     .setDefaultRequestProperties(liveHeaders)
-                // Try Media3's legacy subtitle decoder path for DVB-TS streams.
-                // The extraction-time DVB parser can expose a track without emitting cues
-                // for some broadcast streams; legacy decoding keeps raw DVB samples for DvbDecoder.
-                val liveSourceFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(liveHttpFactory)
-                    .experimentalParseSubtitlesDuringExtraction(false)
-                p.setMediaSource(liveSourceFactory.createMediaSource(item))
-                p.prepare()
-                p.playWhenReady = true""",
-     "live stream request headers")
+
+                // FongMi passes the source format into MediaItem. This bridge previously
+                // discarded it and forced every extension-less live URL to HLS.
+                // Probe the response so direct MPEG-TS streams use ProgressiveMediaSource,
+                // while real HLS/DASH manifests keep their adaptive source type.
+                Thread {
+                    var detectedType = "unknown"
+                    var detectedMime: String? = null
+                    try {
+                        val head = okhttp3.Request.Builder().url(url).head().apply {
+                            liveHeaders.forEach { (key, value) -> header(key, value) }
+                        }.build()
+                        liveHttpClient.newCall(head).execute().use { response ->
+                            val contentType = response.header("Content-Type")
+                                ?.substringBefore(";")?.trim()?.lowercase().orEmpty()
+                            when {
+                                contentType.contains("mpegurl") || contentType.contains("vnd.apple.mpegurl") -> {
+                                    detectedType = "hls-content-type"
+                                    detectedMime = androidx.media3.common.MimeTypes.APPLICATION_M3U8
+                                }
+                                contentType.contains("dash+xml") -> {
+                                    detectedType = "dash-content-type"
+                                    detectedMime = androidx.media3.common.MimeTypes.APPLICATION_MPD
+                                }
+                                contentType.contains("mp2t") || contentType.contains("mp2p") -> {
+                                    detectedType = "mpeg-ts-content-type"
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        netLog("LIVE source HEAD probe: ${e.javaClass.simpleName} ${e.message ?: ""}")
+                    }
+
+                    if (detectedType == "unknown") {
+                        try {
+                            val range = okhttp3.Request.Builder().url(url).get()
+                                .header("Range", "bytes=0-511")
+                                .apply { liveHeaders.forEach { (key, value) -> header(key, value) } }
+                                .build()
+                            liveHttpClient.newCall(range).execute().use { response ->
+                                val input = response.body?.byteStream()
+                                val buffer = ByteArray(512)
+                                val count = if (input != null) input.use { it.read(buffer) } else -1
+                                val bytes = if (count > 0) buffer.copyOf(count) else ByteArray(0)
+                                val prefix = String(bytes, Charsets.UTF_8).trimStart('\uFEFF', ' ', '\r', '\n')
+                                val tsSync = bytes.size > 376 &&
+                                    (bytes[0].toInt() and 0xFF) == 0x47 &&
+                                    (bytes[188].toInt() and 0xFF) == 0x47 &&
+                                    (bytes[376].toInt() and 0xFF) == 0x47
+                                when {
+                                    prefix.startsWith("#EXTM3U", ignoreCase = true) -> {
+                                        detectedType = "hls-content-sniff"
+                                        detectedMime = androidx.media3.common.MimeTypes.APPLICATION_M3U8
+                                    }
+                                    tsSync -> detectedType = "mpeg-ts-sync-byte"
+                                    prefix.contains("<MPD", ignoreCase = true) -> {
+                                        detectedType = "dash-content-sniff"
+                                        detectedMime = androidx.media3.common.MimeTypes.APPLICATION_MPD
+                                    }
+                                }
+                            }
+                        } catch (e: Exception) {
+                            netLog("LIVE source range probe: ${e.javaClass.simpleName} ${e.message ?: ""}")
+                        }
+                    }
+
+                    if (detectedType == "unknown") {
+                        val path = url.substringBefore("?").lowercase()
+                        when {
+                            path.endsWith(".mpd") -> {
+                                detectedType = "dash-extension-fallback"
+                                detectedMime = androidx.media3.common.MimeTypes.APPLICATION_MPD
+                            }
+                            path.endsWith(".m3u8") -> {
+                                detectedType = "hls-extension-fallback"
+                                detectedMime = androidx.media3.common.MimeTypes.APPLICATION_M3U8
+                            }
+                            else -> {
+                                // Preserve the previous HLS fallback for opaque live URLs.
+                                detectedType = "opaque-hls-fallback"
+                                detectedMime = androidx.media3.common.MimeTypes.APPLICATION_M3U8
+                            }
+                        }
+                    }
+
+                    runOnUiThread {
+                        netLog("LIVE source type=$detectedType mime=${detectedMime ?: "progressive"}")
+                        val itemBuilder = MediaItem.Builder().setUri(Uri.parse(url))
+                        if (detectedMime != null) itemBuilder.setMimeType(detectedMime)
+                        val item = itemBuilder.build()
+                        // Use legacy DVB decoding with extraction-time parsing disabled.
+                        val liveSourceFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(liveHttpFactory)
+                            .experimentalParseSubtitlesDuringExtraction(false)
+                        p.setMediaSource(liveSourceFactory.createMediaSource(item))
+                        p.prepare()
+                        p.playWhenReady = true
+                    }
+                }.start()""",
+     "live source content-type detection")
 
 old_actions = '''        val actions: List<Pair<String, () -> Unit>> = listOf(
             "上一台" to { liveStep(-1) },
