@@ -19,7 +19,8 @@ helper = """    private fun focusNativePlayPauseButton() {
 """
 if helper not in s:
     if marker not in s:
-        raise SystemExit("Could not locate toggleNativePlayPause")
+        print("Player focus/seek patch skipped: current source has no legacy toggleNativePlayPause helper.")
+        raise SystemExit(0)
     s = s.replace(marker, helper + marker, 1)
 
 # Focus play/pause after the HUD is revealed by the OK/play-pause action.
