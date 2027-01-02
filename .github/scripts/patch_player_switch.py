@@ -105,8 +105,11 @@ if "private fun selectPlaybackEngine(engine: String)" not in s:
 
 # Suppress the player-selection confirmation toasts requested for CinePlanetEX.
 # Keep genuine playback errors and other user feedback intact.
+# Suppress only the specific player-selection toast calls. Keep matching on a
+# single source line: DOTALL here can consume unrelated Kotlin methods between
+# the first Toast.makeText and a later DTS string.
 toast_patterns = [
-    re.compile(r'Toast\.makeText\(.*?(?:DTS.{0,80}(?:VLC|vlc)|(?:VLC|vlc).{0,80}DTS|exo player selected as player|selected as player).*?\)\.show\(\)', re.I | re.S),
+    re.compile(r'Toast\\.makeText\\([^\\n]*(?:DTS.{0,80}(?:VLC|vlc)|(?:VLC|vlc).{0,80}DTS|exo player selected as player|selected as player)[^\\n]*\\)\\.show\\(\\)', re.I),
 ]
 for toast_pattern in toast_patterns:
     s, removed = toast_pattern.subn("", s)
