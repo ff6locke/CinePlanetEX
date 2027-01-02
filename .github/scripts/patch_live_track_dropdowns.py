@@ -14,6 +14,7 @@ once("""    private val liveCtrlBtns = mutableListOf<TextView>()
 """,
      """    private val liveCtrlBtns = mutableListOf<TextView>()
     private var liveSubtitleStatusTv: TextView? = null
+    private var liveSourceProbeStatus: String = "直播源：等待检测"
 """, "subtitle status field")
 
 once("""    private val liveCtrlBtns = mutableListOf<TextView>()
@@ -121,7 +122,7 @@ if "onCues(" not in listener_body:
                         liveSubtitleStatusTv?.text = "已收到字幕画面 ${cueGroup.cues.size} 个"
                         liveSubtitleStatusTv?.visibility = View.VISIBLE
                     } else if (liveSubtitleStatusTv?.visibility == View.VISIBLE) {
-                        liveSubtitleStatusTv?.text = "已选字幕，等待字幕画面…"
+                        liveSubtitleStatusTv?.text = "已选字幕，等待字幕画面…\\n$liveSourceProbeStatus"
                     }
                 }
                 netLog("LIVE_CUES count=${cueGroup.cues.size} details=${preview.take(240)}")
@@ -191,6 +192,7 @@ once("""                val item = MediaItem.Builder()
                 Thread {
                     var detectedType = "unknown"
                     var detectedMime: String? = null
+                    var probeDetails = "HTTP 探测未完成"
                     try {
                         val head = okhttp3.Request.Builder().url(url).head().apply {
                             liveHeaders.forEach { (key, value) -> header(key, value) }
@@ -198,6 +200,7 @@ once("""                val item = MediaItem.Builder()
                         liveHttpClient.newCall(head).execute().use { response ->
                             val contentType = response.header("Content-Type")
                                 ?.substringBefore(";")?.trim()?.lowercase().orEmpty()
+                            probeDetails = "HEAD HTTP ${response.code} · ${contentType.ifEmpty { "无Content-Type" }}"
                             when {
                                 contentType.contains("mpegurl") || contentType.contains("vnd.apple.mpegurl") -> {
                                     detectedType = "hls-content-type"
@@ -223,6 +226,7 @@ once("""                val item = MediaItem.Builder()
                                 .apply { liveHeaders.forEach { (key, value) -> header(key, value) } }
                                 .build()
                             liveHttpClient.newCall(range).execute().use { response ->
+                                probeDetails = "RANGE HTTP ${response.code} · ${response.header("Content-Type") ?: "无Content-Type"}"
                                 val input = response.body?.byteStream()
                                 val buffer = ByteArray(512)
                                 val count = if (input != null) input.use { it.read(buffer) } else -1
@@ -269,7 +273,10 @@ once("""                val item = MediaItem.Builder()
                     }
 
                     runOnUiThread {
-                        netLog("LIVE source type=$detectedType mime=${detectedMime ?: "progressive"}")
+                        netLog("LIVE source type=$detectedType mime=${detectedMime ?: "progressive"} probe=$probeDetails")
+                        liveSourceProbeStatus = "直播源：$detectedType\\n$probeDetails"
+                        liveSubtitleStatusTv?.text = liveSourceProbeStatus
+                        liveSubtitleStatusTv?.visibility = View.VISIBLE
                         val itemBuilder = MediaItem.Builder().setUri(Uri.parse(url))
                         if (detectedMime != null) itemBuilder.setMimeType(detectedMime)
                         val item = itemBuilder.build()
@@ -436,7 +443,7 @@ replacement = '''    private fun liveTrackLanguage(language: String?, label: Str
                         val label = liveTrackLanguage(format.language, format.label, "字幕 ${i + 1}")
                         val supported = group.isTrackSupported(i)
                         addOption(label + if (supported) "" else "（不支持）", group.isTrackSelected(i), supported) {
-                            liveSubtitleStatusTv?.text = "已选择 ${label}，等待 DVB 字幕画面…"
+                            liveSubtitleStatusTv?.text = "已选择 ${label}，等待 DVB 字幕画面…\\n$liveSourceProbeStatus"
                             liveSubtitleStatusTv?.visibility = View.VISIBLE
                             p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
