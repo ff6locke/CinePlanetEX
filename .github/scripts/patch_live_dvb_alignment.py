@@ -106,15 +106,7 @@ private class CineDvbHlsExtractorFactory : androidx.media3.exoplayer.hls.HlsExtr
         sniffingExtractorInput: androidx.media3.extractor.ExtractorInput,
         playerId: androidx.media3.exoplayer.analytics.PlayerId
     ): androidx.media3.exoplayer.hls.HlsMediaChunkExtractor {
-        val byMime = androidx.media3.common.FileTypes.inferFileTypeFromMimeType(format.sampleMimeType)
-        val byHeaders = androidx.media3.common.FileTypes.inferFileTypeFromResponseHeaders(responseHeaders)
-        val byUri = androidx.media3.common.FileTypes.inferFileTypeFromUri(uri)
-        if (byMime != androidx.media3.common.FileTypes.TS &&
-            byHeaders != androidx.media3.common.FileTypes.TS &&
-            byUri != androidx.media3.common.FileTypes.TS) {
-            return fallback.createExtractor(uri, format, muxedCaptionFormats, timestampAdjuster, responseHeaders, sniffingExtractorInput, playerId)
-        }
-
+        // Sniff every HLS segment: some providers use extensionless URLs and omit Content-Type.
         val standardFactory = androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory()
         val payloadFactory = object : androidx.media3.extractor.ts.TsPayloadReader.Factory {
             override fun createInitialPayloadReaders(): android.util.SparseArray<androidx.media3.extractor.ts.TsPayloadReader> =
