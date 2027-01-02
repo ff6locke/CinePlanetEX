@@ -219,6 +219,72 @@ once("""                val item = MediaItem.Builder()
                         netLog("LIVE source HEAD probe: ${e.javaClass.simpleName} ${e.message ?: ""}")
                     }
 
+                    // Inspect HLS playlist and a media segment, not only the top-level URL.
+                    var hlsDetails = "非HLS"
+                    if (detectedType.startsWith("hls-")) {
+                        try {
+                            fun fetchText(target: String): Pair<String, String> {
+                                val request = okhttp3.Request.Builder().url(target)
+                                    .apply { liveHeaders.forEach { (key, value) -> header(key, value) } }
+                                    .get().build()
+                                liveHttpClient.newCall(request).execute().use { response ->
+                                    Pair(response.request.url.toString(), response.body?.string().orEmpty())
+                                }
+                            }
+                            fun firstUri(text: String, master: Boolean): String? {
+                                val lines = text.lines().map { it.trim() }
+                                if (master) {
+                                    val index = lines.indexOfFirst { it.startsWith("#EXT-X-STREAM-INF", true) }
+                                    if (index >= 0) return lines.drop(index + 1).firstOrNull { it.isNotEmpty() && !it.startsWith("#") }
+                                }
+                                val index = lines.indexOfFirst { it.startsWith("#EXTINF", true) }
+                                if (index >= 0) return lines.drop(index + 1).firstOrNull { it.isNotEmpty() && !it.startsWith("#") }
+                                return lines.firstOrNull { it.isNotEmpty() && !it.startsWith("#") }
+                            }
+                            val (masterUrl, masterText) = fetchText(url)
+                            val hasMaster = masterText.contains("#EXT-X-STREAM-INF", true)
+                            val playlistRef = firstUri(masterText, hasMaster)
+                            val mediaPair = if (playlistRef != null && hasMaster) {
+                                fetchText(java.net.URI(masterUrl).resolve(playlistRef).toString())
+                            } else Pair(masterUrl, masterText)
+                            val mediaUrl = mediaPair.first
+                            val mediaText = mediaPair.second
+                            val mapLine = mediaText.lines().firstOrNull { it.trim().startsWith("#EXT-X-MAP", true) }
+                            val subtitleLines = masterText.lines().filter { it.trim().startsWith("#EXT-X-MEDIA:", true) && it.contains("TYPE=SUBTITLES", true) }
+                            val segmentRef = firstUri(mediaText, false)
+                            var segmentInfo = "无媒体分段"
+                            if (segmentRef != null) {
+                                val segmentUrl = java.net.URI(mediaUrl).resolve(segmentRef).toString()
+                                val headRequest = okhttp3.Request.Builder().url(segmentUrl).head()
+                                    .apply { liveHeaders.forEach { (key, value) -> header(key, value) } }.build()
+                                liveHttpClient.newCall(headRequest).execute().use { response ->
+                                    segmentInfo = "SEG HTTP ${response.code} ${response.header("Content-Type") ?: "无Content-Type"}"
+                                }
+                                val rangeRequest = okhttp3.Request.Builder().url(segmentUrl).get()
+                                    .header("Range", "bytes=0-511")
+                                    .apply { liveHeaders.forEach { (key, value) -> header(key, value) } }.build()
+                                liveHttpClient.newCall(rangeRequest).execute().use { response ->
+                                    val data = response.body?.byteStream()?.use { input ->
+                                        val buf = ByteArray(512)
+                                        val n = input.read(buf)
+                                        if (n > 0) buf.copyOf(n) else ByteArray(0)
+                                    } ?: ByteArray(0)
+                                    val ts = data.size > 376 && (data[0].toInt() and 255) == 0x47 &&
+                                        (data[188].toInt() and 255) == 0x47 && (data[376].toInt() and 255) == 0x47
+                                    val fmp4 = data.size > 8 && (String(data.copyOfRange(4, 8), Charsets.US_ASCII) == "ftyp" ||
+                                        String(data.copyOfRange(4, 8), Charsets.US_ASCII) == "styp" ||
+                                        String(data.copyOfRange(4, 8), Charsets.US_ASCII) == "moof")
+                                    segmentInfo += if (ts) " · MPEG-TS sync" else if (fmp4) " · fMP4" else " · 格式未识别"
+                                }
+                            }
+                            val subtitleInfo = if (subtitleLines.isEmpty()) "无独立SUBTITLES声明" else
+                                "SUBTITLES=" + subtitleLines.joinToString(" | ").take(180)
+                            hlsDetails = "HLS ${if (hasMaster) "主播放列表" else "媒体播放列表"} · ${if (mapLine != null) "有EXT-X-MAP" else "无EXT-X-MAP"} · $subtitleInfo · $segmentInfo"
+                        } catch (e: Exception) {
+                            hlsDetails = "HLS检查失败 ${e.javaClass.simpleName}: ${e.message ?: ""}".take(220)
+                        }
+                    }
+
                     if (detectedType == "unknown") {
                         try {
                             val range = okhttp3.Request.Builder().url(url).get()
@@ -274,7 +340,7 @@ once("""                val item = MediaItem.Builder()
 
                     runOnUiThread {
                         netLog("LIVE source type=$detectedType mime=${detectedMime ?: "progressive"} probe=$probeDetails")
-                        liveSourceProbeStatus = "直播源：$detectedType\\n$probeDetails"
+                        liveSourceProbeStatus = "直播源：$detectedType\\n$probeDetails\\n$hlsDetails"
                         liveSubtitleStatusTv?.text = liveSourceProbeStatus
                         liveSubtitleStatusTv?.visibility = View.VISIBLE
                         val itemBuilder = MediaItem.Builder().setUri(Uri.parse(url))
