@@ -366,5 +366,34 @@ once("""    private fun handleLiveFsKey(code: Int): Boolean {
         val menuOpen = liveMenuList?.visibility == View.VISIBLE""",
      "live popup DPAD dispatch")
 
+# Configure the live ExoPlayer with Media3's legacy subtitle decoder.
+# The media source below must use experimentalParseSubtitlesDuringExtraction(false)
+# at the same time; both settings are required for DVB subtitle samples.
+once("""        val p = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(this)))
+            .build()""",
+     """        val liveRenderersFactory = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
+            override fun buildTextRenderers(
+                context: Context,
+                output: androidx.media3.exoplayer.text.TextOutput,
+                outputLooper: android.os.Looper,
+                extensionRendererMode: Int,
+                out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>
+            ) {
+                val textRenderer = androidx.media3.exoplayer.text.TextRenderer(output, outputLooper)
+                textRenderer.experimentalSetLegacyDecodingEnabled(true)
+                out.add(textRenderer)
+            }
+        }
+        val p = ExoPlayer.Builder(this, liveRenderersFactory)
+            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(this))
+                .experimentalParseSubtitlesDuringExtraction(false))
+            .build()""",
+     "live legacy DVB subtitle renderer")
+
+# Keep extraction and rendering on the same legacy path for the live HTTP source.
+s = s.replace(".experimentalParseSubtitlesDuringExtraction(true)",
+              ".experimentalParseSubtitlesDuringExtraction(false)", 1)
+
 main.write_text(s, encoding="utf-8")
 print("Added independent live dropdowns for video quality, audio tracks and subtitles.")
