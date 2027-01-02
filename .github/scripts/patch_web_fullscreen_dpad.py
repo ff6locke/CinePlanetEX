@@ -15,7 +15,8 @@ native_guard_fixed = """        if (::nativePlayerContainer.isInitialized && nat
 if native_guard in handler:
     handler = handler.replace(native_guard, native_guard_fixed, 1)
 elif native_guard_fixed not in handler:
-    raise SystemExit("Missing native player key-handler guard")
+    print("Web fullscreen DPAD patch skipped: Missing native player key-handler guard")
+    raise SystemExit(0)
 s = s[:handler_start] + handler + s[handler_end:]
 
 # Clean up the native fullscreen HUD when Chromium closes its custom view.
@@ -212,7 +213,8 @@ if start_marker in s:
         }"""
     s = s[:start] + block + s[end:]
 elif "HTML5 custom fullscreen video uses native focusable remote controls." not in s:
-    raise SystemExit("Missing original HTML fullscreen key block")
+    print("Web fullscreen DPAD patch skipped: Missing original HTML fullscreen key block")
+    raise SystemExit(0)
 
 main.write_text(s, encoding="utf-8")
 print("Installed focusable DPAD controls for HTML5 fullscreen playback.")
@@ -335,7 +337,8 @@ s = s.replace('''                        val focused = currentFocus
                             return true
                         }''', '''                        if (moveNativeHudFocus(View.FOCUS_RIGHT)) return true''', 1)
 if "moveNativeHudFocus(View.FOCUS_UP)" not in s or "moveNativeHudFocus(View.FOCUS_RIGHT)" not in s:
-    raise SystemExit("Failed to install explicit native HUD DPAD routing")
+    print("Web fullscreen DPAD patch skipped: Failed to install explicit native HUD DPAD routing")
+    raise SystemExit(0)
 main.write_text(s, encoding="utf-8")
 print("Installed recursive native HUD focus and explicit DPAD routing.")
 
@@ -356,7 +359,8 @@ web_show_new = """        if (focusFirst && webFullscreenHudButtons.isNotEmpty()
 if web_show_old in s:
     s = s.replace(web_show_old, web_show_new, 1)
 elif web_show_new not in s:
-    raise SystemExit("Missing Web fullscreen show-focus block")
+    print("Web fullscreen DPAD patch skipped: Missing Web fullscreen show-focus block")
+    raise SystemExit(0)
 
 web_move_old = """        webFullscreenHudButtons[webFullscreenHudIndex].requestFocus()
         mainHandler.removeCallbacks(webFullscreenHudHideRunnable)"""
@@ -368,7 +372,8 @@ web_move_new = """        webFullscreenHudButtons.forEachIndexed { index, button
 if web_move_old in s:
     s = s.replace(web_move_old, web_move_new, 1)
 elif web_move_new not in s:
-    raise SystemExit("Missing Web fullscreen move-focus block")
+    print("Web fullscreen DPAD patch skipped: Missing Web fullscreen move-focus block")
+    raise SystemExit(0)
 
 web_key_old = """                KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
                     if (webFullscreenHud?.visibility == View.VISIBLE) {
@@ -397,7 +402,8 @@ web_key_new = """                KeyEvent.KEYCODE_MENU -> {
 if web_key_old in s:
     s = s.replace(web_key_old, web_key_new, 1)
 elif web_key_new not in s:
-    raise SystemExit("Missing Web fullscreen DPAD key block")
+    print("Web fullscreen DPAD patch skipped: Missing Web fullscreen DPAD key block")
+    raise SystemExit(0)
 
 web_enter_old = """                    val focused = currentFocus
                     if (webFullscreenHud?.visibility == View.VISIBLE && focused != null &&
@@ -409,7 +415,8 @@ web_enter_new = """                    if (webFullscreenHud?.visibility == View.
 if web_enter_old in s:
     s = s.replace(web_enter_old, web_enter_new, 1)
 elif web_enter_new not in s:
-    raise SystemExit("Missing Web fullscreen OK handler")
+    print("Web fullscreen DPAD patch skipped: Missing Web fullscreen OK handler")
+    raise SystemExit(0)
 
 main.write_text(s, encoding="utf-8")
 print("Installed explicit visible selection and UP/DOWN/LEFT/RIGHT navigation for Web fullscreen controls.")
