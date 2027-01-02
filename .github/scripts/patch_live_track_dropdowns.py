@@ -113,7 +113,11 @@ once("""                val item = MediaItem.Builder()
                 val liveHttpFactory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(liveHttpClient)
                     .setUserAgent(liveHeaders["User-Agent"] ?: "okhttp/3.15")
                     .setDefaultRequestProperties(liveHeaders)
+                // Try Media3's legacy subtitle decoder path for DVB-TS streams.
+                // The extraction-time DVB parser can expose a track without emitting cues
+                // for some broadcast streams; legacy decoding keeps raw DVB samples for DvbDecoder.
                 val liveSourceFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(liveHttpFactory)
+                    .experimentalParseSubtitlesDuringExtraction(false)
                 p.setMediaSource(liveSourceFactory.createMediaSource(item))
                 p.prepare()
                 p.playWhenReady = true""",
