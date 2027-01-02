@@ -37,24 +37,19 @@ if live_player_start < 0:
 listener_start = s.find("p.addListener(object : Player.Listener {", live_player_start)
 if listener_start < 0:
     raise SystemExit("Could not locate live player listener")
-# Limit matching to the ensureLivePlayer listener, not an earlier VOD listener.
-import re
-listener_body_start = s.find("\n", listener_start) + 1
+# Insert the cue callback at the end of this exact live-player listener.
 listener_end = s.find("\n        })", listener_start)
 if listener_end < 0:
     raise SystemExit("Could not locate end of live player listener")
-tracks_match = re.search(r"override\s+fun\s+onTracksChanged\s*\(\s*tracks\s*:\s*androidx\.media3\.common\.Tracks\s*\)", s[listener_body_start:listener_end])
-if not tracks_match:
-    raise SystemExit("Could not locate onTracksChanged inside ensureLivePlayer()")
-tracks_pos = listener_body_start + tracks_match.start()
-if "override fun onCues(cueGroup:" not in s[listener_body_start:listener_end]:
+listener_body = s[listener_start:listener_end]
+if "onCues(" not in listener_body:
     cue_callback = """            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
                 val preview = cueGroup.cues.take(3).joinToString(" | ") { it.text?.toString().orEmpty() }
                 netLog("LIVE_CUES count=${cueGroup.cues.size} text=${preview.take(180)}")
             }
 
 """
-    s = s[:tracks_pos] + cue_callback + s[tracks_pos:]
+    s = s[:listener_end] + "\n" + cue_callback.rstrip() + s[listener_end:]
 
 once("""                val item = MediaItem.Builder()
                     .setUri(Uri.parse(url))
