@@ -28,27 +28,6 @@ if old_qr_end in s:
     s = s.replace(old_qr_end, new_qr_end, 1)
 elif "fun pollCloudQrLogin" not in s:
     raise SystemExit("Could not locate cloud QR method end")
-# fetchText has a block body, so explicitly return the response Pair.
-old_fetch_text = """                                liveHttpClient.newCall(request).execute().use { response ->
-                                    Pair(response.request.url.toString(), response.body?.string().orEmpty())
-                                }"""
-new_fetch_text = """                                return liveHttpClient.newCall(request).execute().use { response ->
-                                    Pair(response.request.url.toString(), response.body?.string().orEmpty())
-                                }"""
-if old_fetch_text in s:
-    s = s.replace(old_fetch_text, new_fetch_text, 1)
-elif new_fetch_text not in s:
-    # The generated Kotlin indentation can vary between source revisions.
-    # Match the call line itself and preserve its indentation.
-    import re
-    s, changed = re.subn(
-        r"liveHttpClient\.newCall\(request\)\.execute\(\)\.use\s*\{\s*response\s*->",
-        r"return liveHttpClient.newCall(request).execute().use { response ->",
-        s,
-        count=1
-    )
-    if changed != 1:
-        raise SystemExit("Could not locate HLS fetchText response call")
 def once(old, new, label):
     global s
     if old not in s:
