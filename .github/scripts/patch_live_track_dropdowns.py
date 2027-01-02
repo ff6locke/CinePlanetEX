@@ -13,10 +13,28 @@ def once(old, new, label):
 once("""    private val liveCtrlBtns = mutableListOf<TextView>()
 """,
      """    private val liveCtrlBtns = mutableListOf<TextView>()
+    private var liveSubtitleStatusTv: TextView? = null
+""", "subtitle status field")
+
+once("""    private val liveCtrlBtns = mutableListOf<TextView>()
+""",
+     """    private val liveCtrlBtns = mutableListOf<TextView>()
     private var liveTrackPopup: android.widget.PopupMenu? = null
     private var liveTrackPopupOpen = false
 """, "live track popup state")
 
+
+once("""        liveNetTv = net""",
+     """        liveNetTv = net
+        val subtitleStatus = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            setBackgroundColor(Color.parseColor("#AA000000"))
+            setPadding(12, 7, 12, 7)
+            visibility = View.GONE
+        }
+        c.addView(subtitleStatus, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { setMargins(20, 20, 20, 0) })
+        liveSubtitleStatusTv = subtitleStatus""", "subtitle status overlay")
 
 once("""        val pv = PlayerView(this).apply {
             useController = false
@@ -95,6 +113,15 @@ if "onCues(" not in listener_body:
                         "text=$text"
                     } else {
                         "emptyCue"
+                    }
+                }
+                runOnUiThread {
+                    livePlayerView?.subtitleView?.setCues(cueGroup.cues)
+                    if (cueGroup.cues.isNotEmpty()) {
+                        liveSubtitleStatusTv?.text = "已收到字幕画面 ${cueGroup.cues.size} 个"
+                        liveSubtitleStatusTv?.visibility = View.VISIBLE
+                    } else if (liveSubtitleStatusTv?.visibility == View.VISIBLE) {
+                        liveSubtitleStatusTv?.text = "已选字幕，等待字幕画面…"
                     }
                 }
                 netLog("LIVE_CUES count=${cueGroup.cues.size} details=${preview.take(240)}")
@@ -321,6 +348,8 @@ replacement = '''    private fun liveTrackLanguage(language: String?, label: Str
                         val label = liveTrackLanguage(format.language, format.label, "字幕 ${i + 1}")
                         val supported = group.isTrackSupported(i)
                         addOption(label + if (supported) "" else "（不支持）", group.isTrackSelected(i), supported) {
+                            liveSubtitleStatusTv?.text = "已选择 ${label}，等待 DVB 字幕画面…"
+                            liveSubtitleStatusTv?.visibility = View.VISIBLE
                             p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                                 .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, i))
