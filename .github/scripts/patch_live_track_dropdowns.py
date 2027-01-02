@@ -366,6 +366,12 @@ once("""    private fun handleLiveFsKey(code: Int): Boolean {
         val menuOpen = liveMenuList?.visibility == View.VISIBLE""",
      "live popup DPAD dispatch")
 
+# The Media3 renderer API is marked UnstableApi in 1.11.2.
+once("""    private fun ensureLivePlayer(): ExoPlayer {""",
+     """    @OptIn(UnstableApi::class)
+    private fun ensureLivePlayer(): ExoPlayer {""",
+     "opt in to live renderer API")
+
 # Configure the live ExoPlayer with Media3's legacy subtitle decoder.
 # The media source below must use experimentalParseSubtitlesDuringExtraction(false)
 # at the same time; both settings are required for DVB subtitle samples.
