@@ -627,5 +627,34 @@ once("""        val p = ExoPlayer.Builder(this)
 s = s.replace(".experimentalParseSubtitlesDuringExtraction(true)",
               ".experimentalParseSubtitlesDuringExtraction(false)", 1)
 
+# Hide internal live-stream and subtitle diagnostics from the video surface.
+# Keep netLog() calls and all track-selection/rendering behavior unchanged.
+import re
+s = re.sub(
+    r'        val subtitleStatus = TextView\(this\)\.apply \{.*?\n        liveSubtitleStatusTv = subtitleStatus',
+    '',
+    s,
+    count=1,
+    flags=re.S
+)
+s = re.sub(
+    r'^\s*liveSubtitleStatusTv\?\.text = .*?\n',
+    '',
+    s,
+    flags=re.M
+)
+s = re.sub(
+    r'^\s*liveSubtitleStatusTv\?\.visibility = View\.VISIBLE\s*\n',
+    '',
+    s,
+    flags=re.M
+)
+s = re.sub(
+    r'^\s*liveSourceProbeStatus = .*?\n',
+    '',
+    s,
+    flags=re.M
+)
+
 main.write_text(s, encoding="utf-8")
 print("Added independent live dropdowns for video quality, audio tracks and subtitles.")
