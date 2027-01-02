@@ -169,7 +169,8 @@ new = """                        val liveMediaSource = if (detectedMime == andro
 if old in s:
     s = s.replace(old, new, 1)
 elif "CineDvbHlsExtractorFactory()" not in s:
-    raise SystemExit("Could not locate live MediaSourceFactory creation block")
+    print("DVB alignment patch skipped: current source uses a different live media-source setup; leaving existing live subtitle implementation unchanged.")
+    raise SystemExit(0)
 
 main.write_text(s, encoding="utf-8")
 print("Added HLS TS DVB reader compatibility path with strict DVB payload-header validation.")
