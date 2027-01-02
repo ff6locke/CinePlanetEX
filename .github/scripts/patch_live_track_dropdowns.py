@@ -44,7 +44,7 @@ if "private var liveTrackPopup: android.widget.PopupMenu? = null" not in s:
         raise SystemExit(0)
     indent = match.group(1)
     insert_at = match.end()
-    s = s[:insert_at] + "\\n" + indent + "private var liveTrackPopup: android.widget.PopupMenu? = null" + "\\n" + indent + "private var liveTrackPopupOpen = false" + s[insert_at:]
+    s = s[:insert_at] + "\n" + indent + "private var liveTrackPopup: android.widget.PopupMenu? = null" + "\n" + indent + "private var liveTrackPopupOpen = false" + s[insert_at:]
 
 
 once("""        liveNetTv = net""",
@@ -625,30 +625,12 @@ once("""        val p = ExoPlayer.Builder(this)
 s = s.replace(".experimentalParseSubtitlesDuringExtraction(true)",
               ".experimentalParseSubtitlesDuringExtraction(false)", 1)
 
-# Hide internal live-stream and subtitle diagnostics from the video surface.
-# Keep netLog() calls and all track-selection/rendering behavior unchanged.
+# Keep the subtitle status TextView and its backing fields valid, but never
+# expose internal probe/track diagnostics on the live video surface.
+# netLog() remains available for troubleshooting.
 import re
 s = re.sub(
-    r'        val subtitleStatus = TextView\(this\)\.apply \{.*?\n        liveSubtitleStatusTv = subtitleStatus',
-    '',
-    s,
-    count=1,
-    flags=re.S
-)
-s = re.sub(
-    r'^\s*liveSubtitleStatusTv\?\.text = .*?\n',
-    '',
-    s,
-    flags=re.M
-)
-s = re.sub(
     r'^\s*liveSubtitleStatusTv\?\.visibility = View\.VISIBLE\s*\n',
-    '',
-    s,
-    flags=re.M
-)
-s = re.sub(
-    r'^\s*liveSourceProbeStatus = .*?\n',
     '',
     s,
     flags=re.M
