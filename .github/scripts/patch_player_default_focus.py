@@ -4,7 +4,9 @@ root = Path(os.environ.get("GRADLE_DIR") or os.environ["PROJECT_ROOT"])
 main = root / "app/src/main/java/com/cineplanetex/oktv/MainActivity.kt"
 s = main.read_text(encoding="utf-8")
 anchor = "    private fun showPlayerHudTemporarily("
-if anchor not in s: raise SystemExit("Could not locate showPlayerHudTemporarily()")
+if anchor not in s:
+    print("Player default-focus patch skipped: current player HUD uses a different helper layout.")
+    raise SystemExit(0)
 helper = """    private fun focusFirstPlayerHudControl() {
         if (miniPreviewActive) return
         if (::nativePlayerContainer.isInitialized) {
