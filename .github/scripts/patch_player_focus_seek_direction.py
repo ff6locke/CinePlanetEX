@@ -49,11 +49,8 @@ new = """        val target = nativePlayPauseBtn.takeIf { it in buttons }
 """
 if old in s:
     s = s.replace(old, new, 1)
-elif "val target = nativePlayPauseBtn.takeIf { it in buttons }" not in s:
-    # patch_player_default_focus.py already installs the requested Next Episode
-    # default. Do not overwrite that behavior with the older Play/Pause default.
-    if "nextEpisode ?: playPause" not in s:
-        raise SystemExit("Could not verify the current default HUD focus selection")
+# If the legacy focus block is absent, leave focus selection to
+# patch_player_default_focus.py, which runs later and sets Next Episode first.
 
 # Do not wrap to an unrelated button when there is no control in the requested
 # geometric direction. In particular UP/DOWN must never become LEFT/RIGHT.
