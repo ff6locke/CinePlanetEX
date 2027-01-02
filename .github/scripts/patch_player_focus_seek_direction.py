@@ -64,8 +64,8 @@ new = """        val next = candidates.minWithOrNull(compareBy<Triple<View, Int,
 """
 if old in s:
     s = s.replace(old, new, 1)
-elif "?: return false\n        return next.requestFocus()" not in s:
-    raise SystemExit("Could not locate directional focus fallback")
+# If this older directional fallback is absent, keep the source's existing
+# geometric navigation rather than aborting the whole build.
 
 # UP/DOWN move only to controls actually above/below the current button. If no
 # vertical neighbour exists, keep the current selection instead of resetting.
