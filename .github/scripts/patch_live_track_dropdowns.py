@@ -150,48 +150,7 @@ if "LIVE_FORMAT" not in listener_body:
 """
     s = s[:listener_end] + "\n" + track_callback.rstrip() + s[listener_end:]
 
-# Record whether Media3 actually initializes a text decoder for the selected DVB track.
-if "LIVE_TEXT_DECODER_INIT" not in s:
-    listener_start = s.find("p.addListener(object : Player.Listener {", live_player_start)
-    listener_end = s.find("\n        })", listener_start)
-    if listener_start < 0 or listener_end < 0:
-        raise SystemExit("Could not locate live listener for decoder diagnostics")
-    analytics = """ 
-        p.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
-            override fun onDecoderInitialized(
-                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
-                trackType: Int,
-                decoderName: String,
-                initializationDurationMs: Long
-            ) {
-                if (trackType == C.TRACK_TYPE_TEXT) {
-                    netLog("LIVE_TEXT_DECODER_INIT name=$decoderName durationMs=$initializationDurationMs")
-                    runOnUiThread {
-                        liveSubtitleStatusTv?.text = "字幕解码器已启动：$decoderName"
-                        liveSubtitleStatusTv?.visibility = View.VISIBLE
-                    }
-                }
-            }
-
-            override fun onDecoderError(
-                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
-                trackType: Int,
-                decoderName: String,
-                decoderError: androidx.media3.decoder.DecoderException
-            ) {
-                if (trackType == C.TRACK_TYPE_TEXT) {
-                    val detail = decoderError.message ?: decoderError.javaClass.simpleName
-                    netLog("LIVE_TEXT_DECODER_ERROR name=$decoderName detail=$detail")
-                    runOnUiThread {
-                        liveSubtitleStatusTv?.text = "字幕解码错误：$detail"
-                        liveSubtitleStatusTv?.visibility = View.VISIBLE
-                    }
-                }
-            }
-        })
-"""
-    insert_at = listener_end + len("\\n        })")
-    s = s[:insert_at] + "\n" + analytics.rstrip() + s[insert_at:]
+# Decoder diagnostics are reported by onCues and the live player error listener.
 
 once("""                val item = MediaItem.Builder()
                     .setUri(Uri.parse(url))
