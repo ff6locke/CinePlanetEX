@@ -299,8 +299,11 @@ if "private fun moveNativeHudFocus(direction: Int): Boolean" not in s:
         raise SystemExit(0)
     s = s.replace(anchor, native_focus_helpers + "\n" + anchor, 1)
 
-focus_start = s.index("    private fun focusFirstPlayerHudControl() {")
-focus_end = s.index("\n    private fun showPlayerHudTemporarily", focus_start)
+focus_start = s.find("    private fun focusFirstPlayerHudControl() {")
+focus_end = s.find("\n    private fun showPlayerHudTemporarily", focus_start if focus_start >= 0 else 0)
+if focus_start < 0 or focus_end < 0:
+    print("Web fullscreen DPAD patch skipped: current source has no compatible native HUD focus/hide helper pair.")
+    raise SystemExit(0)
 focus_replacement = r'''    private fun focusFirstPlayerHudControl() {
         hudTvFocusActive = true
         mainHandler.removeCallbacks(hideHudRunnable)
