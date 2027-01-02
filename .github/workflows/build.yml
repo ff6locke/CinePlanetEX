@@ -554,3 +554,5 @@ jobs:
 # Trigger build after scoping the live listener patch.
 
 # Trigger build after making live subtitle cue patch independent.
+
+# Build with detailed DVB subtitle format diagnostics
