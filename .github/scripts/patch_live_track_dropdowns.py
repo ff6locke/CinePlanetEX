@@ -189,7 +189,7 @@ once("""                val item = MediaItem.Builder()
                 // The extraction-time DVB parser can expose a track without emitting cues
                 // for some broadcast streams; legacy decoding keeps raw DVB samples for DvbDecoder.
                 val liveSourceFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(liveHttpFactory)
-                    .experimentalParseSubtitlesDuringExtraction(true)
+                    .experimentalParseSubtitlesDuringExtraction(false)
                 p.setMediaSource(liveSourceFactory.createMediaSource(item))
                 p.prepare()
                 p.playWhenReady = true""",
