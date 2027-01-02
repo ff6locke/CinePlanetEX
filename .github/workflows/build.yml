@@ -273,6 +273,9 @@ jobs:
       - name: Add separate live quality, audio and subtitle dropdowns
         run: python3 .github/scripts/patch_live_track_dropdowns.py
 
+      - name: Accept DVB subtitle PES packets with validated alignment fallback
+        run: python3 .github/scripts/patch_live_dvb_alignment.py
+
       - name: Make mini player HUD-free and focus navigable
         run: python3 .github/scripts/patch_mini_preview_navigation.py
 
