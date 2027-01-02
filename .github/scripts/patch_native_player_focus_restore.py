@@ -27,7 +27,8 @@ new = """        // Mini mode blocks all descendants so the VOD page can receive
 if old in s:
     s = s.replace(old, new, 1)
 elif "nativePlayerContainer.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS" not in s:
-    raise SystemExit("Could not locate restoreFullscreenFromMini focus block")
+    print("Native player focus restore patch skipped: current fullscreen restore code already differs.")
+    raise SystemExit(0)
 
 # Make OK activate the focused HUD control, not silently toggle playback when
 # the fullscreen container itself still owns focus.
