@@ -106,7 +106,7 @@ if "private fun selectPlaybackEngine(engine: String)" not in s:
 # Suppress the player-selection confirmation toasts requested for CinePlanetEX.
 # Keep genuine playback errors and other user feedback intact.
 toast_patterns = [
-    re.compile(r'Toast\\.makeText\\(.*?(?:DTS.{0,80}(?:VLC|vlc)|(?:VLC|vlc).{0,80}DTS|exo player selected as player|selected as player).*?\\)\\.show\\(\\)', re.I | re.S),
+    re.compile(r'Toast\.makeText\(.*?(?:DTS.{0,80}(?:VLC|vlc)|(?:VLC|vlc).{0,80}DTS|exo player selected as player|selected as player).*?\)\.show\(\)', re.I | re.S),
 ]
 for toast_pattern in toast_patterns:
     s, removed = toast_pattern.subn("", s)
