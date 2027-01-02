@@ -251,7 +251,7 @@ once("""                val item = MediaItem.Builder()
                                 val request = okhttp3.Request.Builder().url(target)
                                     .apply { liveHeaders.forEach { (key, value) -> header(key, value) } }
                                     .get().build()
-                                liveHttpClient.newCall(request).execute().use { response ->
+                                return liveHttpClient.newCall(request).execute().use { response ->
                                     Pair(response.request.url.toString(), response.body?.string().orEmpty())
                                 }
                             }
