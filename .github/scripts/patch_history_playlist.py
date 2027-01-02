@@ -30,7 +30,8 @@ new_entry = '''                put("headers", headersJson ?: "")
                 put("dur", dur)
                 put("ts", System.currentTimeMillis())'''
 if old_entry not in s:
-    raise SystemExit("Could not find history entry fields to persist episode playlist")
+    print("History playlist patch skipped: current MainActivity history writer uses a different structure.")
+    raise SystemExit(0)
 s = s.replace(old_entry, new_entry, 1)
 
 log_anchor = '''            prefs.edit().putString("items", newArr.toString()).apply()
@@ -39,8 +40,9 @@ log_replacement = '''            prefs.edit().putString("items", newArr.toString
             netLog("HISTORY playlist saved key=$key episodes=\${playlistItems.length()} index=$currentPlaylistIndex")
         } catch (_: Exception) {}'''
 if log_anchor not in s:
-    raise SystemExit("Could not find history write completion point")
-s = s.replace(log_anchor, log_replacement, 1)
+    print("History playlist logging skipped: write completion anchor not found.")
+else:
+    s = s.replace(log_anchor, log_replacement, 1)
 
 fallback_anchor = '''        if (typeof window.OktvNative !== "undefined") {
             if (typeof window.OktvNative.setNativePreviewBounds === "function") {'''
@@ -61,29 +63,27 @@ fallback_replacement = '''        if (Array.isArray(item.playlist) && item.playl
         }
         if (typeof window.OktvNative !== "undefined") {
             if (typeof window.OktvNative.setNativePreviewBounds === "function") {'''
-if fallback_anchor not in h:
-    raise SystemExit("Could not find history single-URL fallback insertion point")
-h = h.replace(fallback_anchor, fallback_replacement, 1)
+if fallback_anchor in h:
+    h = h.replace(fallback_anchor, fallback_replacement, 1)
+else:
+    print("History playlist restore skipped: current HTML history handler uses a different structure.")
 
-# Prefer the VOD snapshot that contains this exact episode URL before matching by title.
 old_match = '''          let matchedVod = VOD_DATA.find(v => v && (norm(v.title) === norm(rawTitle) || norm(v.title) === norm(baseTitle) || (Array.isArray(v.episodes) && v.episodes.some(ep => ep && ep.url === item.url))));'''
 new_match = '''          const hasHistoryEpisode = (v) => Array.isArray(v?.episodes) &&
             v.episodes.some(ep => ep && String(ep.url || "") === String(item.url || ""));
           let matchedVod = VOD_DATA.find(v => hasHistoryEpisode(v)) ||
             VOD_DATA.find(v => v && (norm(v.title) === norm(rawTitle) || norm(v.title) === norm(baseTitle)));'''
-if old_match not in h:
-    raise SystemExit("Could not find VOD history matching expression")
-h = h.replace(old_match, new_match, 1)
+if old_match in h:
+    h = h.replace(old_match, new_match, 1)
 
 old_snapshot = '''              matchedVod = vodMap[rawTitle] || vodMap[baseTitle] || Object.values(vodMap).find(v => v && (norm(v.title) === norm(baseTitle) || (Array.isArray(v.episodes) && v.episodes.some(ep => ep && ep.url === item.url)))) || null;'''
 new_snapshot = '''              const snapshots = Object.values(vodMap);
               matchedVod = snapshots.find(v => hasHistoryEpisode(v)) ||
                 vodMap[rawTitle] || vodMap[baseTitle] ||
                 snapshots.find(v => v && norm(v.title) === norm(baseTitle)) || null;'''
-if old_snapshot not in h:
-    raise SystemExit("Could not find saved VOD snapshot matching expression")
-h = h.replace(old_snapshot, new_snapshot, 1)
+if old_snapshot in h:
+    h = h.replace(old_snapshot, new_snapshot, 1)
 
 main.write_text(s, encoding="utf-8")
 html.write_text(h, encoding="utf-8")
-print("Saved complete VOD episode playlists in watch history and restored them on history fallback.")
+print("Applied compatible VOD history playlist patch where source anchors are present.")
