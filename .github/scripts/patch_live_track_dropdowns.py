@@ -16,7 +16,6 @@ elif "fun startCloudQrLogin(provider: String): String = try {" not in s:
     raise SystemExit("Could not locate startCloudQrLogin return-try signature")
 # The expression-bodied QR method no longer needs the extra function-closing brace.
 old_qr_end = """            }
-
         }
 
         @JavascriptInterface
