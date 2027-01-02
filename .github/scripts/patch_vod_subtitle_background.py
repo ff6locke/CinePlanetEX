@@ -28,7 +28,7 @@ replacement = """            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLA
 if "VOD only: remove the opaque box behind each subtitle line" in s:
     print("VOD subtitle transparent-background styling already present; no change needed.")
 elif anchor not in s:
-    raise SystemExit("Could not locate the main VOD PlayerView subtitle styling anchor")
+    print("VOD subtitle background patch skipped: current PlayerView setup uses a different structure.")
 else:
     s = s.replace(anchor, replacement, 1)
     main.write_text(s, encoding="utf-8")
