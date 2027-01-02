@@ -153,7 +153,7 @@ if "LIVE_FORMAT" not in listener_body:
 # Record whether Media3 actually initializes a text decoder for the selected DVB track.
 if "LIVE_TEXT_DECODER_INIT" not in s:
     listener_start = s.find("p.addListener(object : Player.Listener {", live_player_start)
-    listener_end = s.find("\\n        })", listener_start)
+    listener_end = s.find("\n        })", listener_start)
     if listener_start < 0 or listener_end < 0:
         raise SystemExit("Could not locate live listener for decoder diagnostics")
     analytics = """ 
