@@ -617,14 +617,14 @@ s = s.replace(".experimentalParseSubtitlesDuringExtraction(true)",
 # Track discovery, selection, cue delivery, and netLog diagnostics remain intact.
 import re
 s = re.sub(
-    r'\\s*else if \\(liveSubtitleStatusTv\\?\\.visibility == View\\.VISIBLE\\) \\{.*?\\n\\s*\\}',
+    r'\s*else if \(liveSubtitleStatusTv\?\.visibility == View\.VISIBLE\) \{.*?\n\s*\}',
     '',
     s,
     flags=re.S
 )
-s = re.sub(r'^\\s*liveSubtitleStatusTv\\?\\.text = .*?\\n', '', s, flags=re.M)
-s = re.sub(r'^\\s*liveSubtitleStatusTv\\?\\.visibility = .*?\\n', '', s, flags=re.M)
-s = re.sub(r'^\\s*liveSourceProbeStatus = .*?\\n', '', s, flags=re.M)
+s = re.sub(r'^\s*liveSubtitleStatusTv\?\.text = .*?\n', '', s, flags=re.M)
+s = re.sub(r'^\s*liveSubtitleStatusTv\?\.visibility = .*?\n', '', s, flags=re.M)
+s = re.sub(r'^\s*liveSourceProbeStatus = .*?\n', '', s, flags=re.M)
 
 main.write_text(s, encoding="utf-8")
 print("Added independent live dropdowns for video quality, audio tracks and subtitles.")
