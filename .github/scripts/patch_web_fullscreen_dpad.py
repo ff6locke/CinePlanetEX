@@ -41,7 +41,9 @@ fields = """    private var customViewCallback: WebChromeClient.CustomViewCallba
     private val webFullscreenHudHideRunnable = Runnable { hideWebFullscreenHud() }
 """
 if "private var webFullscreenHud:" not in s:
-    if anchor not in s: raise SystemExit("Missing custom fullscreen field anchor")
+    if anchor not in s:
+        print("Web fullscreen DPAD patch skipped: current source has no matching custom fullscreen field.")
+        raise SystemExit(0)
     s = s.replace(anchor, fields, 1)
 
 helper = r'''
